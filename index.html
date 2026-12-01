@@ -420,7 +420,7 @@ const menuOf=id=>S.menu.find(m=>m.id===id);
 const ssub=o=>o.items.reduce((a,i)=>{const m=menuOf(i.id);return a+(m?(i.p!=null?i.p:m.price)*i.q:0)},0);
 const stot=o=>fees(o).total;
 const noK=m=>{if(!S.nk)S.nk=(S.cats||[...new Set(S.menu.map(x=>x.cat))]).filter(c=>/buffet/i.test(c));return !!m&&S.nk.includes(m.cat)};const needK=i=>!noK(menuOf(i.id));const unsent=o=>o.items.reduce((a,i)=>a+(needK(i)?i.q-i.s:0),0);
-const kcnt=()=>S.kitchen.filter(t=>t.st!=="done").reduce((a,t)=>a+t.items.reduce((b,i)=>b+i.q,0),0);
+const kcnt=()=>S.kitchen.filter(t=>t.st!=="done"&&dk(t.ts)===dk(Date.now())).reduce((a,t)=>a+t.items.reduce((b,i)=>b+i.q,0),0);
 const ago=ts=>{const m=Math.max(0,Math.floor((Date.now()-(ts||Date.now()))/6e4));return m<1?"Vừa mở":m<60?m+" phút":Math.floor(m/60)+"g"+String(m%60).padStart(2,"0")+"p"};
 const fmtc=ts=>{const s=Math.max(0,Math.floor((Date.now()-ts)/1000)),m=Math.floor(s/60),p=n=>String(n).padStart(2,"0");return m<60?p(m)+":"+p(s%60):Math.floor(m/60)+"g"+p(m%60)+"p"};
 setInterval(()=>{document.querySelectorAll(".kt[data-ts]").forEach(e=>{e.textContent=fmtc(+e.dataset.ts)})},1000);
