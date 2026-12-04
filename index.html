@@ -414,7 +414,7 @@ function qrUrl(t){try{const q=qrcode(0,"M");q.addData(t);q.make();return q.creat
 const dnum=o=>o.dn||o.no;
 /* Mã đơn kiểu ShopeeFood: YYMMDD + 2 chữ + 4 số (vd 261204EN6183). Mã này = nội dung chuyển khoản trên QR.
    QR_BY_CODE=false -> quay về kiểu cũ "DON <số thứ tự>" */
-const QR_BY_CODE=true,PAY_PFX="DON";
+const QR_BY_CODE=true,PAY_PFX="";
 function genCode(){const d=new Date(),p=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");let c;do{c=p+String.fromCharCode(65+Math.random()*26|0,65+Math.random()*26|0)+String(Math.random()*1e4|0).padStart(4,"0")}while(S.orders.some(o=>o.code===c)||S.sales.some(z=>z.code===c));return c}
 function ensureCode(o){if(o&&!o.code){o.code=genCode();save()}}
 const payMsg=o=>QR_BY_CODE&&o.code?PAY_PFX+o.code:"DON "+o.no;
