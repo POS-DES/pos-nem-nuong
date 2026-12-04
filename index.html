@@ -1326,9 +1326,12 @@ function monData(){
   const nm=(S.store&&S.store.name)||"";
   return{y,mo,n:L.length,cols:hd.length,K,
     aoa:[[("BÁO CÁO CA LÀM THÁNG "+hz(mo)+"/"+y+(nm?" · "+nm:"")).toUpperCase()],["Nhân viên kiểm tra ca làm và số giờ mỗi ngày của mình, nếu có sai sót báo quản lý."],[],hd,...rows]}}
+function monSet(m,y){const q=(MM||ymd(Date.now()).slice(0,7)).split("-");MM=(y||q[0])+"-"+hz(m||q[1])}
+function monPick(){const q=(MM||ymd(Date.now()).slice(0,7)).split("-"),cy=new Date().getFullYear(),y0=Math.min(cy-3,+q[0]),y1=Math.max(cy+1,+q[0]);
+  return `<select onchange="monSet(this.value,null)">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${+q[1]===i+1?"selected":""}>Tháng ${i+1}</option>`).join("")}</select><select onchange="monSet(null,this.value)">${Array.from({length:y1-y0+1},(_,i)=>`<option value="${y0+i}" ${+q[0]===y0+i?"selected":""}>Năm ${y0+i}</option>`).join("")}</select>`}
 function vMon(){
   const list=S.staff.filter(monOk);if(!list.length)return"";
-  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Báo cáo ca làm tháng:</span><input type="month" value="${esc(MM)}" onchange="MM=this.value">${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo (Excel)</button><small id="monm" class="mu"></small></div>`}
+  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Báo cáo ca làm tháng:</span>${monPick()}${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo (Excel)</button><small id="monm" class="mu"></small></div>`}
 function vMore(){
   return `<details style="margin-top:14px" ${ATX?"open":""} ontoggle="ATX=this.open"><summary style="cursor:pointer;font-weight:600;padding:8px 0">Xếp hạng ship · Đơn ship · Bảng lương${canPay()?" · Báo cáo đi trễ":""}</summary>${vRank()}${vShip()}${vPay()}${canPay()?vRep():""}</details>`}
 async function monDl(){
