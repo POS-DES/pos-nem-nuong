@@ -1302,26 +1302,57 @@ const monT=h=>{const m=Math.round(h*60);if(m<=0)return"-";const g=Math.floor(m/6
 function monData(){
   const q=(MM||"").split("-"),y=+q[0],mo=+q[1];if(!y||!mo)return null;
   const nd=new Date(y,mo,0).getDate(),a=new Date(y,mo-1,1).getTime(),b=new Date(y,mo,1).getTime(),now=Date.now(),WD=["CN","T2","T3","T4","T5","T6","T7"];
-  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),body=[];let mk=1;
+  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),st=S.store||{},staff=[];
   L.forEach((s,si)=>{
-    const D=Array.from({length:nd},()=>({i:[],o:[],reg:0,ot:0}));
+    const D=Array.from({length:nd},()=>({p:[],ab:0,reg:0,ot:0}));
     S.att.filter(x=>x.sid===s.id&&x.in>=a&&x.in<b&&!attDupX(x)).sort((p,r)=>p.in-r.in).forEach(x=>{
       const d=D[new Date(x.in).getDate()-1],r=attPay(x,0);
-      d.i.push(tm(x.in));d.o.push(x.out?tm(x.out):"đang làm");d.reg+=r.reg;d.ot+=r.ot});
+      d.p.push([tm(x.in),x.out?tm(x.out):"đang làm"]);d.reg+=r.reg;d.ot+=r.ot});
     for(const c=new Date(a);c.getTime()<b;c.setDate(c.getDate()+1)){const k=ovKey(c.getTime());
-      dayShifts(s.id,k).forEach(z=>{if(!z.st||z.en>now)return;if(shAtt(s.id,z,k))return;D[c.getDate()-1].i.push("VẮNG")})}
-    let tc=0,to=0;const cong=[],ot=[];
-    D.forEach(d=>{mk=Math.max(mk,d.i.length);tc+=d.reg;to+=d.ot;cong.push(monT(d.reg));ot.push(monT(d.ot))});
-    body.push([si+1,"NV"+String(s.id).padStart(3,"0"),s.name,"Vào",...D.map(d=>d.i.join(" | ")),""],
-      ["","","","Ra",...D.map(d=>d.o.join(" | ")),""],
-      ["","","","Giờ làm",...cong,monT(tc)],
-      ["","","","OT",...ot,monT(to)])});
-  const st=S.store||{},cols=4+nd+1,pad=r=>r.concat(Array(Math.max(0,cols-r.length)).fill("")),dd=hz(1)+"/"+hz(mo)+"/"+y,de=hz(nd)+"/"+hz(mo)+"/"+y;
-  const head=[[(st.name||"").toUpperCase()],st.addr?["Địa chỉ: "+st.addr]:[],["BẢNG THỐNG KÊ CHẤM CÔNG CHI TIẾT TỪ NGÀY "+dd+" ĐẾN NGÀY "+de],[],
-    ["STT","MÃ NV","TÊN NV","",...Array.from({length:nd},(_,i)=>hz(i+1)),"Tổng cộng"],
-    ["","","","",...Array.from({length:nd},(_,i)=>WD[new Date(y,mo-1,i+1).getDay()]),""]];
-  const foot=[[],["Ghi chú: Giờ làm = số giờ làm trong ca (làm đủ ca hiện đúng giờ của ca, làm thiếu hiện đúng thời gian đã làm). OT = giờ làm thêm ngoài ca. VẮNG = có ca xếp lịch nhưng không chấm công. Ngày làm ngoài lịch ca đã chốt không tính giờ."]];
-  return{y,mo,n:L.length,cols,nd,mk,aoa:[...head,...body,...foot].map(pad)}}
+      dayShifts(s.id,k).forEach(z=>{if(!z.st||z.en>now)return;if(shAtt(s.id,z,k))return;D[c.getDate()-1].ab++})}
+    let tr=0,to=0;D.forEach(d=>{tr+=d.reg;to+=d.ot});
+    staff.push({no:si+1,code:"NV"+String(s.id).padStart(3,"0"),name:s.name,
+      io:D.map(d=>[...d.p.map(x=>x[0]+"\n"+x[1]),...(d.ab?["VẮNG"]:[])].join("\n")),
+      io1:D.map(d=>[...d.p.map(x=>x[0]+" - "+x[1]),...(d.ab?["VẮNG"]:[])].join(" | ")),
+      gl:D.map(d=>monT(d.reg)),ot:D.map(d=>monT(d.ot)),tg:monT(tr),to:monT(to)})});
+  const dd=hz(1)+"/"+hz(mo)+"/"+y,de=hz(nd)+"/"+hz(mo)+"/"+y,cols=4+nd+1,pad=r=>r.concat(Array(Math.max(0,cols-r.length)).fill(""));
+  const title="BẢNG THỐNG KÊ CHẤM CÔNG CHI TIẾT TỪ NGÀY "+dd+" ĐẾN NGÀY "+de,name=(st.name||"").toUpperCase(),addr=st.addr?"Địa chỉ: "+st.addr:"";
+  const note="Ghi chú: Giờ làm = số giờ làm trong ca (làm đủ ca hiện đúng giờ của ca, làm thiếu hiện đúng thời gian đã làm). OT = giờ làm thêm ngoài ca. VẮNG = có ca xếp lịch nhưng không chấm công. Ngày làm ngoài lịch ca đã chốt không tính giờ.";
+  const wd=Array.from({length:nd},(_,i)=>WD[new Date(y,mo-1,i+1).getDay()]),dn=Array.from({length:nd},(_,i)=>hz(i+1));
+  const body=[];staff.forEach(t=>{body.push([t.no,t.code,t.name,"Vào/Ra",...t.io1,""],["","","","Giờ làm",...t.gl,t.tg],["","","","OT",...t.ot,t.to])});
+  return{y,mo,nd,cols,n:L.length,staff,wd,dn,title,name,addr,note,
+    aoa:[[name],[addr],[title],[],["STT","MÃ NV","TÊN NV","",...dn,"Tổng cộng"],["","","","",...wd,""],...body,[],[note]].map(pad)}}
+/* File Excel có kẻ ô, in khổ ngang vừa 1 trang (cần mạng để tải thư viện ExcelJS; không được thì dùng bản đơn giản) */
+function loadE(){return new Promise((res,rej)=>{if(window.ExcelJS)return res(window.ExcelJS);const e=document.createElement("script");e.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";e.onload=()=>window.ExcelJS?res(window.ExcelJS):rej(new Error("x"));e.onerror=()=>rej(new Error("x"));document.head.appendChild(e)})}
+async function monXlsx(D){
+  const E=await loadE(),wb=new E.Workbook(),ws=wb.addWorksheet("Chấm công "+hz(D.mo)+"-"+D.y,{views:[{state:"frozen",xSplit:4,ySplit:6}],pageSetup:{orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:"5:6",margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
+  const T=D.nd+5,ln={style:"thin",color:{argb:"FF9A9A9A"}},bd={top:ln,left:ln,bottom:ln,right:ln},gray={type:"pattern",pattern:"solid",fgColor:{argb:"FFEDEDED"}},
+    ct={vertical:"middle",horizontal:"center",wrapText:true},lf={vertical:"middle",horizontal:"left",wrapText:true},fn=(o)=>Object.assign({name:"Arial",size:9},o||{});
+  ws.columns=[{width:5},{width:9},{width:21},{width:8},...Array.from({length:D.nd},()=>({width:10})),{width:14}];
+  const put=(r,c,v,o)=>{const x=ws.getCell(r,c);x.value=v;if(o){if(o.font)x.font=o.font;if(o.al)x.alignment=o.al;if(o.fill)x.fill=o.fill;if(o.bd)x.border=o.bd}return x};
+  put(1,1,D.name,{font:fn({bold:true,size:12}),al:{vertical:"middle",horizontal:"left"}});
+  put(2,1,D.addr,{font:fn({size:9}),al:{vertical:"middle",horizontal:"left"}});
+  put(3,1,D.title,{font:fn({bold:true,size:12}),al:{vertical:"middle",horizontal:"left"}});
+  ws.getRow(1).height=18;ws.getRow(3).height=20;
+  const H1=["STT","MÃ NV","TÊN NV","",...D.dn,"Tổng cộng"],H2=["","","","",...D.wd,""];
+  for(let c=1;c<=T;c++){const sun=H2[c-1]==="CN";
+    put(5,c,H1[c-1],{font:fn({bold:true}),al:ct,fill:gray,bd});
+    put(6,c,H2[c-1],{font:fn({bold:sun,color:{argb:sun?"FFC00000":"FF444444"}}),al:ct,fill:gray,bd})}
+  [1,2,3,4,T].forEach(c=>ws.mergeCells(5,c,6,c));
+  ws.getRow(5).height=18;ws.getRow(6).height=15;
+  let r=7;
+  D.staff.forEach(t=>{
+    const R=[[t.no,t.code,t.name,"Vào/Ra",...t.io,""],["","","","Giờ làm",...t.gl,t.tg],["","","","OT",...t.ot,t.to]];
+    for(let k=0;k<3;k++)for(let c=1;c<=T;c++){const v=R[k][c-1],day=c>4&&c<T,vang=k===0&&day&&String(v).indexOf("VẮNG")>=0;
+      put(r+k,c,v===""?null:v,{font:fn({bold:c===T||c===4||c===3&&k===0,size:c===3?10:9,color:{argb:vang?"FFC00000":(v==="-"?"FF9A9A9A":"FF000000")}}),al:c===3?lf:ct,bd})}
+    const lines=Math.max(2,...t.io.map(v=>String(v).split("\n").length));
+    ws.getRow(r).height=Math.max(28,12*lines);
+    ws.getRow(r+1).height=t.gl.some(v=>v.length>9)?26:15;
+    ws.getRow(r+2).height=t.ot.some(v=>v.length>9)?26:15;
+    [1,2,3].forEach(c=>ws.mergeCells(r,c,r+2,c));
+    r+=3});
+  put(r+1,1,D.note,{font:fn({italic:true,size:8,color:{argb:"FF555555"}}),al:{vertical:"middle",horizontal:"left"}});
+  return await wb.xlsx.writeBuffer()}
 function monSet(m,y){const q=(MM||ymd(Date.now()).slice(0,7)).split("-");MM=(y||q[0])+"-"+hz(m||q[1])}
 function monPick(){const q=(MM||ymd(Date.now()).slice(0,7)).split("-"),cy=new Date().getFullYear(),y0=Math.min(cy-3,+q[0]),y1=Math.max(cy+1,+q[0]);
   return `<select onchange="monSet(this.value,null)">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${+q[1]===i+1?"selected":""}>Tháng ${i+1}</option>`).join("")}</select><select onchange="monSet(null,this.value)">${Array.from({length:y1-y0+1},(_,i)=>`<option value="${y0+i}" ${+q[0]===y0+i?"selected":""}>Năm ${y0+i}</option>`).join("")}</select>`}
@@ -1336,12 +1367,12 @@ async function monDl(){
   if(!D.n){say("Không có nhân viên để xuất.");return}
   say("Đang tạo file…");
   let data,ext;
-  try{const X=await loadX(),wb=X.utils.book_new(),w=X.utils.aoa_to_sheet(D.aoa);
-    w["!cols"]=[{wch:5},{wch:9},{wch:24},{wch:8},...Array.from({length:D.nd},()=>({wch:D.mk>1?14:12})),{wch:14}];
-    const mg=Math.min(14,D.cols-1);w["!merges"]=[0,1,2].map(r=>({s:{r,c:0},e:{r,c:mg}}));w["!merges"].push({s:{r:D.aoa.length-1,c:0},e:{r:D.aoa.length-1,c:Math.min(24,D.cols-1)}});
-    X.utils.book_append_sheet(wb,w,"Chấm công "+hz(D.mo)+"-"+D.y);
-    data=X.write(wb,{bookType:"xlsx",type:"array"});ext="xlsx"}
-  catch(e){const c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';data="\ufeff"+D.aoa.map(r=>r.map(c).join(",")).join("\r\n");ext="csv"}
+  try{data=await monXlsx(D);ext="xlsx"}
+  catch(e1){
+    try{const X=await loadX(),wb=X.utils.book_new(),w=X.utils.aoa_to_sheet(D.aoa);
+      w["!cols"]=[{wch:5},{wch:9},{wch:22},{wch:8},...Array.from({length:D.nd},()=>({wch:12})),{wch:14}];
+      X.utils.book_append_sheet(wb,w,"Chấm công "+hz(D.mo)+"-"+D.y);data=X.write(wb,{bookType:"xlsx",type:"array"});ext="xlsx"}
+    catch(e2){const c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';data="\ufeff"+D.aoa.map(r=>r.map(c).join(",")).join("\r\n");ext="csv"}}
   const who=MS?"_"+((S.staff.find(s=>String(s.id)===String(MS))||{}).name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/[^A-Za-z0-9]+/g,"-"):"";
   const f="bang-cham-cong_"+D.y+"-"+hz(D.mo)+who+"."+ext;
   try{const dl=typeof claude!=="undefined"&&claude.use?await claude.use("downloads"):null;
