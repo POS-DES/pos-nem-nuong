@@ -1326,8 +1326,8 @@ function monData(){
 function loadE(){return new Promise((res,rej)=>{if(window.ExcelJS)return res(window.ExcelJS);const e=document.createElement("script");e.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";e.onload=()=>window.ExcelJS?res(window.ExcelJS):rej(new Error("x"));e.onerror=()=>rej(new Error("x"));document.head.appendChild(e)})}
 async function monXlsx(D){
   const E=await loadE(),wb=new E.Workbook(),ws=wb.addWorksheet("Chấm công "+hz(D.mo)+"-"+D.y,{views:[{state:"frozen",xSplit:4,ySplit:6}],pageSetup:{orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:"5:6",margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
-  const T=D.nd+5,ln={style:"thin",color:{argb:"FF9A9A9A"}},bd={top:ln,left:ln,bottom:ln,right:ln},gray={type:"pattern",pattern:"solid",fgColor:{argb:"FFEDEDED"}},
-    ct={vertical:"middle",horizontal:"center",wrapText:true},lf={vertical:"middle",horizontal:"left",wrapText:true},fn=(o)=>Object.assign({name:"Arial",size:9},o||{});
+  const T=D.nd+5,ln={style:"thin",color:{argb:"FF000000"}},bd={top:ln,left:ln,bottom:ln,right:ln},gray={type:"pattern",pattern:"solid",fgColor:{argb:"FF00CCFF"}},grn={type:"pattern",pattern:"solid",fgColor:{argb:"FFE2EFD9"}},
+    ct={vertical:"middle",horizontal:"center",wrapText:true},lf={vertical:"middle",horizontal:"left",wrapText:true},fn=(o)=>Object.assign({name:"Times New Roman",size:9},o||{});
   ws.columns=[{width:5},{width:9},{width:21},{width:8},...Array.from({length:D.nd},()=>({width:10})),{width:14}];
   const put=(r,c,v,o)=>{const x=ws.getCell(r,c);x.value=v;if(o){if(o.font)x.font=o.font;if(o.al)x.alignment=o.al;if(o.fill)x.fill=o.fill;if(o.bd)x.border=o.bd}return x};
   put(1,1,D.name,{font:fn({bold:true,size:12}),al:{vertical:"middle",horizontal:"left"}});
@@ -1337,14 +1337,14 @@ async function monXlsx(D){
   const H1=["STT","MÃ NV","TÊN NV","",...D.dn,"Tổng cộng"],H2=["","","","",...D.wd,""];
   for(let c=1;c<=T;c++){const sun=H2[c-1]==="CN";
     put(5,c,H1[c-1],{font:fn({bold:true}),al:ct,fill:gray,bd});
-    put(6,c,H2[c-1],{font:fn({bold:sun,color:{argb:sun?"FFC00000":"FF444444"}}),al:ct,fill:gray,bd})}
+    put(6,c,H2[c-1],{font:fn({bold:sun,color:{argb:sun?"FFC00000":"FF444444"}}),al:ct,fill:(c>4&&c<T)?undefined:gray,bd})}
   [1,2,3,4,T].forEach(c=>ws.mergeCells(5,c,6,c));
   ws.getRow(5).height=18;ws.getRow(6).height=15;
   let r=7;
   D.staff.forEach(t=>{
     const R=[[t.no,t.code,t.name,"Vào/Ra",...t.io,""],["","","","Giờ làm",...t.gl,t.tg]];
     for(let k=0;k<2;k++)for(let c=1;c<=T;c++){const v=R[k][c-1],day=c>4&&c<T,vang=k===0&&day&&String(v).indexOf("VẮNG")>=0;
-      put(r+k,c,v===""?null:v,{font:fn({bold:c===T||c===4||c===3&&k===0,size:c===3?10:9,color:{argb:vang?"FFC00000":(v==="-"?"FF9A9A9A":"FF000000")}}),al:c===3?lf:ct,bd})}
+      put(r+k,c,v===""?null:v,{font:fn({bold:c===T||c===4||c===3&&k===0,size:c===3?10:9,color:{argb:vang?"FFC00000":(v==="-"?"FF9A9A9A":"FF000000")}}),al:c===3?lf:ct,fill:(k===1&&c>=4)?grn:undefined,bd})}
     const lines=Math.max(2,...t.io.map(v=>String(v).split("\n").length));
     ws.getRow(r).height=Math.max(28,12*lines);
     ws.getRow(r+1).height=15;
@@ -1352,12 +1352,77 @@ async function monXlsx(D){
     r+=2});
   put(r+1,1,D.note,{font:fn({italic:true,size:8,color:{argb:"FF555555"}}),al:{vertical:"middle",horizontal:"left"}});
   return await wb.xlsx.writeBuffer()}
+/* ===== Báo cáo hoa hồng ship trong tháng (tải riêng): số suất lẻ ship × mức hoa hồng mỗi suất, theo từng ngày ===== */
+function comData(){
+  const q=(MM||"").split("-"),y=+q[0],mo=+q[1];if(!y||!mo)return null;
+  const nd=new Date(y,mo,0).getDate(),a=new Date(y,mo-1,1).getTime(),b=new Date(y,mo,1).getTime(),WD=["CN","T2","T3","T4","T5","T6","T7"],
+    le=new Set(leIds()),rate=S.store.com!=null?+S.store.com||0:2000,st=S.store||{};
+  const sp=S.sales.filter(x=>!x.cancel&&x.type==="ship"&&x.ts>=a&&x.ts<b),leQ=x=>x.items.filter(i=>le.has(i.id)).reduce((u,i)=>u+i.q,0);
+  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS));
+  const staff=L.map((s,si)=>{const su=Array(nd).fill(0);
+    sp.filter(x=>x.staff===s.name).forEach(x=>{su[new Date(x.ts).getDate()-1]+=leQ(x)});
+    const t=su.reduce((u,v)=>u+v,0);
+    return{no:si+1,code:"NV"+String(s.id).padStart(3,"0"),name:s.name,su,hh:su.map(v=>v*rate),ts:t,th:t*rate}});
+  const dd=hz(1)+"/"+hz(mo)+"/"+y,de=hz(nd)+"/"+hz(mo)+"/"+y,cols=4+nd+1,pad=r=>r.concat(Array(Math.max(0,cols-r.length)).fill(""));
+  const title="BẢNG HOA HỒNG SHIP TỪ NGÀY "+dd+" ĐẾN NGÀY "+de,name=(st.name||"").toUpperCase(),addr=st.addr?"Địa chỉ: "+st.addr:"";
+  const note="Ghi chú: Hoa hồng = số suất lẻ ship đã giao × "+nf(rate)+" đ/suất (đơn ship đã hủy không tính).";
+  const wd=Array.from({length:nd},(_,i)=>WD[new Date(y,mo-1,i+1).getDay()]),dn=Array.from({length:nd},(_,i)=>hz(i+1));
+  const z=v=>v?v:"-",body=[];
+  staff.forEach(t=>body.push([t.no,t.code,t.name,"Số suất",...t.su.map(z),t.ts],["","","","Hoa hồng",...t.hh.map(z),t.th]));
+  const TS=staff.reduce((u,t)=>u+t.ts,0),TH=staff.reduce((u,t)=>u+t.th,0);
+  body.push(["","","TỔNG","Số suất",...Array(nd).fill(""),TS],["","","","Hoa hồng",...Array(nd).fill(""),TH]);
+  return{y,mo,nd,cols,n:L.length,staff,wd,dn,title,name,addr,note,TS,TH,rate,
+    aoa:[[name],[addr],[title],[],["STT","MÃ NV","TÊN NV","",...dn,"Tổng cộng"],["","","","",...wd,""],...body,[],[note]].map(pad)}}
+async function comXlsx(D){
+  const E=await loadE(),wb=new E.Workbook(),ws=wb.addWorksheet("Hoa hồng "+hz(D.mo)+"-"+D.y,{views:[{state:"frozen",xSplit:4,ySplit:6}],pageSetup:{orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:"5:6",margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
+  const T=D.nd+5,ln={style:"thin",color:{argb:"FF000000"}},bd={top:ln,left:ln,bottom:ln,right:ln},fl=c=>({type:"pattern",pattern:"solid",fgColor:{argb:c}}),cy=fl("FF00CCFF"),yl=fl("FFFEF2CB"),
+    ct={vertical:"middle",horizontal:"center",wrapText:true},lf={vertical:"middle",horizontal:"left",wrapText:true},fn=o=>Object.assign({name:"Times New Roman",size:9},o||{});
+  ws.columns=[{width:5},{width:9},{width:21},{width:10},...Array.from({length:D.nd},()=>({width:9})),{width:14}];
+  const put=(r,c,v,o)=>{const x=ws.getCell(r,c);x.value=v;if(o){if(o.font)x.font=o.font;if(o.al)x.alignment=o.al;if(o.fill)x.fill=o.fill;if(o.bd)x.border=o.bd;if(o.nf)x.numFmt=o.nf}return x};
+  put(1,1,D.name,{font:fn({bold:true,size:12}),al:{vertical:"middle",horizontal:"left"}});
+  put(2,1,D.addr,{font:fn({size:9}),al:{vertical:"middle",horizontal:"left"}});
+  put(3,1,D.title,{font:fn({bold:true,size:12}),al:{vertical:"middle",horizontal:"left"}});
+  ws.getRow(1).height=18;ws.getRow(3).height=20;
+  const H1=["STT","MÃ NV","TÊN NV","",...D.dn,"Tổng cộng"],H2=["","","","",...D.wd,""];
+  for(let c=1;c<=T;c++){const sun=H2[c-1]==="CN";
+    put(5,c,H1[c-1],{font:fn({bold:true}),al:ct,fill:cy,bd});
+    put(6,c,H2[c-1],{font:fn({bold:sun,color:{argb:sun?"FFC00000":"FF444444"}}),al:ct,fill:(c>4&&c<T)?undefined:cy,bd})}
+  [1,2,3,4,T].forEach(c=>ws.mergeCells(5,c,6,c));
+  let r=7;
+  const row=(R,k,r0)=>{for(let c=1;c<=T;c++){const v=R[c-1],day=c>4&&c<=T;
+    put(r0,c,v===""?null:v,{font:fn({bold:c===T||c===4||(c===3&&k===0),size:c===3?10:9,color:{argb:v==="-"?"FF9A9A9A":"FF000000"}}),al:c===3?lf:ct,fill:k===1&&c>=4?yl:undefined,nf:(k===1&&day&&typeof v==="number")?"#,##0":undefined,bd})}};
+  D.staff.forEach(t=>{
+    row([t.no,t.code,t.name,"Số suất",...t.su.map(v=>v?v:"-"),t.ts],0,r);
+    row(["","","","Hoa hồng",...t.hh.map(v=>v?v:"-"),t.th],1,r+1);
+    ws.getRow(r).height=16;ws.getRow(r+1).height=16;
+    [1,2,3].forEach(c=>ws.mergeCells(r,c,r+1,c));r+=2});
+  row(["","TỔNG","","Số suất",...Array(D.nd).fill(""),D.TS],0,r);
+  row(["","","","Hoa hồng",...Array(D.nd).fill(""),D.TH],1,r+1);
+  [1,2,3].forEach(c=>ws.mergeCells(r,c,r+1,c));
+  ws.getCell(r,1).value="TỔNG";ws.getCell(r,1).font=fn({bold:true,size:10});ws.getCell(r,1).alignment=ct;
+  r+=2;
+  put(r+1,1,D.note,{font:fn({italic:true,size:8,color:{argb:"FF555555"}}),al:{vertical:"middle",horizontal:"left"}});
+  return await wb.xlsx.writeBuffer()}
+async function comDl(){
+  const say=t=>{const e=$("#monm");if(e)e.textContent=t},D=comData();
+  if(!D){say("Hãy chọn tháng cần tải.");return}
+  if(!D.n){say("Không có nhân viên để xuất.");return}
+  say("Đang tạo file…");
+  let data,ext;
+  try{data=await comXlsx(D);ext="xlsx"}
+  catch(e1){const c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';data="\ufeff"+D.aoa.map(r=>r.map(c).join(",")).join("\r\n");ext="csv"}
+  const who=MS?"_"+((S.staff.find(s=>String(s.id)===String(MS))||{}).name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/[^A-Za-z0-9]+/g,"-"):"";
+  const f="bang-hoa-hong_"+D.y+"-"+hz(D.mo)+who+"."+ext;
+  try{const dl=typeof claude!=="undefined"&&claude.use?await claude.use("downloads"):null;
+    if(dl){await dl.save({filename:f,data:ext==="xlsx"?data.slice(0):data});say("Đã lưu "+f);return}}
+  catch(e){if(e&&e.code==="declined"){say("Bạn đã hủy tải.");return}}
+  try{const bl=new Blob([data],{type:ext==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"text/csv"}),u=URL.createObjectURL(bl),el=document.createElement("a");el.href=u;el.download=f;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);say("Đã tạo "+f)}catch(e){say("Không tải được file.")}}
 function monSet(m,y){const q=(MM||ymd(Date.now()).slice(0,7)).split("-");MM=(y||q[0])+"-"+hz(m||q[1])}
 function monPick(){const q=(MM||ymd(Date.now()).slice(0,7)).split("-"),cy=new Date().getFullYear(),y0=Math.min(cy-3,+q[0]),y1=Math.max(cy+1,+q[0]);
   return `<select onchange="monSet(this.value,null)">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${+q[1]===i+1?"selected":""}>Tháng ${i+1}</option>`).join("")}</select><select onchange="monSet(null,this.value)">${Array.from({length:y1-y0+1},(_,i)=>`<option value="${y0+i}" ${+q[0]===y0+i?"selected":""}>Năm ${y0+i}</option>`).join("")}</select>`}
 function vMon(){
   const list=S.staff.filter(monOk);if(!list.length)return"";
-  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Bảng chấm công tháng:</span>${monPick()}${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo (Excel)</button><small id="monm" class="mu"></small></div>`}
+  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Bảng chấm công tháng:</span>${monPick()}${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo (Excel)</button><button class="p" onclick="comDl()">Tải hoa hồng (Excel)</button><small id="monm" class="mu"></small></div>`}
 function vMore(){
   return `<details style="margin-top:14px" ${ATX?"open":""} ontoggle="ATX=this.open"><summary style="cursor:pointer;font-weight:600;padding:8px 0">Xếp hạng ship · Đơn ship · Bảng lương${canPay()?" · Báo cáo đi trễ":""}</summary>${vRank()}${vShip()}${vPay()}${canPay()?vRep():""}</details>`}
 async function monDl(){
