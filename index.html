@@ -1297,41 +1297,37 @@ async function repDl(){const say=t=>{const e=$("#repm");if(e)e.textContent=t},D=
 
 /* ===== Báo cáo ca làm trong tháng: tên nhân viên, ca chấm từng ngày, tổng giờ làm trong ngày (không có lương) ===== */
 const monOk=s=>nvOk(s)&&s.role!=="Chủ quán"&&(canPay()||s.id===S.me);
-const monHm=h=>{const m=Math.round(h*60);return Math.floor(m/60)+"g "+hz(m%60)+"p"};
+/* 1 công = CONG_H giờ làm trong ngày. Công tối đa 1,00 mỗi ngày; giờ vượt và giờ làm thêm ngoài ca tính vào OT (đơn vị: giờ). Công/OT lấy cùng nguồn với bảng lương. */
+const CONG_H=8;
 function monData(){
   const q=(MM||"").split("-"),y=+q[0],mo=+q[1];if(!y||!mo)return null;
-  const a=new Date(y,mo-1,1).getTime(),b=new Date(y,mo,1).getTime(),now=Date.now(),WD=["CN","T2","T3","T4","T5","T6","T7"];
-  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),blocks=[];let K=2;
-  L.forEach(s=>{
-    const days={},day=k=>days[k]||(days[k]={k,sh:[],h:0,nt:[]});
+  const nd=new Date(y,mo,0).getDate(),a=new Date(y,mo-1,1).getTime(),b=new Date(y,mo,1).getTime(),now=Date.now(),WD=["CN","T2","T3","T4","T5","T6","T7"];
+  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),f2=v=>v>0?v.toFixed(2):"-",body=[];let mk=1;
+  L.forEach((s,si)=>{
+    const D=Array.from({length:nd},()=>({i:[],o:[],reg:0,ot:0}));
     S.att.filter(x=>x.sid===s.id&&x.in>=a&&x.in<b&&!attDupX(x)).sort((p,r)=>p.in-r.in).forEach(x=>{
-      const m=mOf(x),d=day(ovKey(x.in));
-      d.sh.push(tm(x.in)+" – "+(x.out?tm(x.out):"đang làm"));if(x.out)d.h+=m.raw;
-      if(m.late)d.nt.push("Trễ "+m.late+" phút"+(x.exc?" (đã miễn trừ)":""));
-      if(!m.o)d.nt.push("Ngoài lịch");
-      if(x.adj)d.nt.push(x.adj.add?"Quản lý chấm công hộ":"Quản lý chỉnh giờ")});
+      const d=D[new Date(x.in).getDate()-1],r=attPay(x,0);
+      d.i.push(tm(x.in));d.o.push(x.out?tm(x.out):"đang làm");d.reg+=r.reg;d.ot+=r.ot});
     for(const c=new Date(a);c.getTime()<b;c.setDate(c.getDate()+1)){const k=ovKey(c.getTime());
-      dayShifts(s.id,k).forEach(z=>{if(!z.st||z.en>now)return;if(shAtt(s.id,z,k))return;
-        const d=day(k);d.sh.push("VẮNG (ca "+tm(z.st)+" – "+tm(z.en)+")");d.nt.push("Có ca xếp lịch nhưng không chấm công");d.abs=(d.abs||0)+1})}
-    const ds=Object.values(days).sort((p,r)=>p.k<r.k?-1:1);
-    ds.forEach(d=>{K=Math.max(K,d.sh.length)});
-    blocks.push({s,ds})});
-  const hd=["Nhân viên","Ngày","Thứ"],ca=n=>Array.from({length:K},(_,i)=>i<n.length?n[i]:""),rows=[];
-  for(let i=1;i<=K;i++)hd.push("Ca "+i);hd.push("Tổng giờ làm trong ngày","Số giờ (để cộng)","Ghi chú");
-  blocks.forEach(B=>{let H=0,nc=0,na=0,nl=0;
-    B.ds.forEach(d=>{const p=pD(d.k);H+=d.h;nc+=d.sh.filter(t=>t.indexOf("VẮNG")!==0).length;na+=d.abs||0;nl+=d.nt.filter(t=>t.indexOf("Trễ")===0).length;
-      rows.push([B.s.name,dmy(d.k),WD[p.getDay()],...ca(d.sh),d.h?monHm(d.h):"",d.h?r2(d.h):"",d.nt.join("; ")])});
-    rows.push(["TỔNG "+B.s.name,B.ds.filter(d=>d.sh.some(t=>t.indexOf("VẮNG")!==0)).length+" ngày đi làm","",...ca([nc+" ca"]),monHm(H),r2(H),(nl?nl+" lần trễ":"")+(nl&&na?" · ":"")+(na?na+" ca vắng":"")]);
-    rows.push([])});
-  const nm=(S.store&&S.store.name)||"";
-  return{y,mo,n:L.length,cols:hd.length,K,
-    aoa:[[("BÁO CÁO CA LÀM THÁNG "+hz(mo)+"/"+y+(nm?" · "+nm:"")).toUpperCase()],["Nhân viên kiểm tra ca làm và số giờ mỗi ngày của mình, nếu có sai sót báo quản lý."],[],hd,...rows]}}
+      dayShifts(s.id,k).forEach(z=>{if(!z.st||z.en>now)return;if(shAtt(s.id,z,k))return;D[c.getDate()-1].i.push("VẮNG")})}
+    let tc=0,to=0;const cong=[],ot=[];
+    D.forEach(d=>{mk=Math.max(mk,d.i.length);const cg=Math.min(1,d.reg/CONG_H),ov=Math.max(0,d.reg-CONG_H)+d.ot;tc+=cg;to+=ov;cong.push(f2(r2(cg)));ot.push(f2(r2(ov)))});
+    body.push([si+1,"NV"+String(s.id).padStart(3,"0"),s.name,"Vào",...D.map(d=>d.i.join(" | ")),""],
+      ["","","","Ra",...D.map(d=>d.o.join(" | ")),""],
+      ["","","","Công",...cong,tc>0?r2(tc).toFixed(2):"0.00"],
+      ["","","","OT",...ot,to>0?r2(to).toFixed(2):"0.00"])});
+  const st=S.store||{},cols=4+nd+1,pad=r=>r.concat(Array(Math.max(0,cols-r.length)).fill("")),dd=hz(1)+"/"+hz(mo)+"/"+y,de=hz(nd)+"/"+hz(mo)+"/"+y;
+  const head=[[(st.name||"").toUpperCase()],st.addr?["Địa chỉ: "+st.addr]:[],["BẢNG THỐNG KÊ CHẤM CÔNG CHI TIẾT TỪ NGÀY "+dd+" ĐẾN NGÀY "+de],[],
+    ["STT","MÃ NV","TÊN NV","",...Array.from({length:nd},(_,i)=>hz(i+1)),"Tổng cộng"],
+    ["","","","",...Array.from({length:nd},(_,i)=>WD[new Date(y,mo-1,i+1).getDay()]),""]];
+  const foot=[[],["Ghi chú: 1 công = "+CONG_H+" giờ làm; công tối đa 1,00 mỗi ngày. OT tính bằng giờ (giờ làm vượt "+CONG_H+" giờ/ngày và giờ làm thêm ngoài ca). VẮNG = có ca xếp lịch nhưng không chấm công. Ngày làm ngoài lịch ca đã chốt không tính công."]];
+  return{y,mo,n:L.length,cols,nd,mk,aoa:[...head,...body,...foot].map(pad)}}
 function monSet(m,y){const q=(MM||ymd(Date.now()).slice(0,7)).split("-");MM=(y||q[0])+"-"+hz(m||q[1])}
 function monPick(){const q=(MM||ymd(Date.now()).slice(0,7)).split("-"),cy=new Date().getFullYear(),y0=Math.min(cy-3,+q[0]),y1=Math.max(cy+1,+q[0]);
   return `<select onchange="monSet(this.value,null)">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${+q[1]===i+1?"selected":""}>Tháng ${i+1}</option>`).join("")}</select><select onchange="monSet(null,this.value)">${Array.from({length:y1-y0+1},(_,i)=>`<option value="${y0+i}" ${+q[0]===y0+i?"selected":""}>Năm ${y0+i}</option>`).join("")}</select>`}
 function vMon(){
   const list=S.staff.filter(monOk);if(!list.length)return"";
-  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Báo cáo ca làm tháng:</span>${monPick()}${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo (Excel)</button><small id="monm" class="mu"></small></div>`}
+  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Bảng chấm công tháng:</span>${monPick()}${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo (Excel)</button><small id="monm" class="mu"></small></div>`}
 function vMore(){
   return `<details style="margin-top:14px" ${ATX?"open":""} ontoggle="ATX=this.open"><summary style="cursor:pointer;font-weight:600;padding:8px 0">Xếp hạng ship · Đơn ship · Bảng lương${canPay()?" · Báo cáo đi trễ":""}</summary>${vRank()}${vShip()}${vPay()}${canPay()?vRep():""}</details>`}
 async function monDl(){
@@ -1341,13 +1337,13 @@ async function monDl(){
   say("Đang tạo file…");
   let data,ext;
   try{const X=await loadX(),wb=X.utils.book_new(),w=X.utils.aoa_to_sheet(D.aoa);
-    w["!cols"]=Array.from({length:D.cols},(_,i)=>({wch:i===0?24:i===1?14:i===2?6:i<3+D.K?26:i===3+D.K?20:i===4+D.K?16:34}));
-    w["!merges"]=[{s:{r:0,c:0},e:{r:0,c:Math.min(6,D.cols-1)}},{s:{r:1,c:0},e:{r:1,c:Math.min(8,D.cols-1)}}];
-    X.utils.book_append_sheet(wb,w,"Ca làm trong tháng");
+    w["!cols"]=[{wch:5},{wch:9},{wch:24},{wch:7},...Array.from({length:D.nd},()=>({wch:D.mk>1?14:8})),{wch:11}];
+    const mg=Math.min(14,D.cols-1);w["!merges"]=[0,1,2].map(r=>({s:{r,c:0},e:{r,c:mg}}));w["!merges"].push({s:{r:D.aoa.length-1,c:0},e:{r:D.aoa.length-1,c:Math.min(24,D.cols-1)}});
+    X.utils.book_append_sheet(wb,w,"Chấm công "+hz(D.mo)+"-"+D.y);
     data=X.write(wb,{bookType:"xlsx",type:"array"});ext="xlsx"}
   catch(e){const c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';data="\ufeff"+D.aoa.map(r=>r.map(c).join(",")).join("\r\n");ext="csv"}
   const who=MS?"_"+((S.staff.find(s=>String(s.id)===String(MS))||{}).name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/[^A-Za-z0-9]+/g,"-"):"";
-  const f="ca-lam_"+D.y+"-"+hz(D.mo)+who+"."+ext;
+  const f="bang-cham-cong_"+D.y+"-"+hz(D.mo)+who+"."+ext;
   try{const dl=typeof claude!=="undefined"&&claude.use?await claude.use("downloads"):null;
     if(dl){await dl.save({filename:f,data:ext==="xlsx"?data.slice(0):data});say("Đã lưu "+f);return}}
   catch(e){if(e&&e.code==="declined"){say("Bạn đã hủy tải.");return}}
