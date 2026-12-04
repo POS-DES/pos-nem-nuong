@@ -412,6 +412,12 @@ function vietqr(amount,msg,bb){
 function qrUrl(t){try{const q=qrcode(0,"M");q.addData(t);q.make();return q.createDataURL(6,4)}catch(e){return ""}}
 /* Số đơn hiển thị chạy lại từ 1 mỗi ngày (mã nội bộ no vẫn duy nhất); đơn cũ chưa có số ngày thì hiện số cũ */
 const dnum=o=>o.dn||o.no;
+/* Mã đơn kiểu ShopeeFood: YYMMDD + 2 chữ + 4 số (vd 261204EN6183). Mã này = nội dung chuyển khoản trên QR.
+   QR_BY_CODE=false -> quay về kiểu cũ "DON <số thứ tự>" */
+const QR_BY_CODE=true,PAY_PFX="DON";
+function genCode(){const d=new Date(),p=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");let c;do{c=p+String.fromCharCode(65+Math.random()*26|0,65+Math.random()*26|0)+String(Math.random()*1e4|0).padStart(4,"0")}while(S.orders.some(o=>o.code===c)||S.sales.some(z=>z.code===c));return c}
+function ensureCode(o){if(o&&!o.code){o.code=genCode();save()}}
+const payMsg=o=>QR_BY_CODE&&o.code?PAY_PFX+o.code:"DON "+o.no;
 function dnNext(){const k=ymd(Date.now());let m=0;S.orders.forEach(o=>{if(o.dn&&ymd(o.ts||0)===k)m=Math.max(m,o.dn)});S.sales.forEach(z=>{if(z.dn&&ymd(z.opened||z.ts)===k)m=Math.max(m,z.dn)});return m+1}
 const tbl=id=>S.tables.find(t=>t.id===id);
 const ordT=id=>S.orders.find(o=>o.tid===id);
@@ -545,7 +551,7 @@ function vTables(){const n0=S.orders.length;S.orders=S.orders.filter(o=>o.paid||
   ${tGroups()}
   <h3>Mang về / ship ngoài</h3><div class="grid">${sh.map(o=>`<div class="card tb ${o.paid?"dirty":"shipo"}" style="cursor:pointer" onclick="${o.paid?"openSale("+o.no+",1)":"cur="+o.no+";view()"}"><div class="top"><b>#${dnum(o)}</b><span class="mu">${SV(BIKE,18)}</span></div><small>${esc(o.cust||"Khách lẻ")}</small><b>${fmt(stot(o))}</b>${o.paid?`<span class="pill" style="background:#dcfce7;color:#166534">Đã thanh toán · ${esc(o.paid.method)}</span><button class="g" onclick="event.stopPropagation();clean(${o.no})">Hoàn thành</button>`:`${bdg(o)}<small>Chưa thanh toán · thu khi giao</small>`}${who(o)}</div>`).join("")||`<span class="mu">Chưa có đơn mang về.</span>`}</div>${vSale()}`;
 }
-function newOrder(tid){const o={no:++S.ono,dn:dnNext(),tid,cust:tid==null?"Khách lẻ":"",staff:meName(),items:[],disc:0,ts:Date.now()};S.orders.push(o);save();cur=o.no;cat="Tất cả";view()}
+function newOrder(tid){const o={no:++S.ono,dn:dnNext(),code:genCode(),tid,cust:tid==null?"Khách lẻ":"",staff:meName(),items:[],disc:0,ts:Date.now()};S.orders.push(o);save();cur=o.no;cat="Tất cả";view()}
 function clean(no){S.orders=S.orders.filter(o=>o.no!==no);save();view()}
 function openT(id){const o=ordT(id);if(o){if(o.paid){openSale(o.no,1);return}cur=o.no;cat="Tất cả";view()}else newOrder(id)}
 function newShip(){newOrder(null)}
@@ -553,7 +559,7 @@ function vQR(o){
   const b=bank(),amt=stot(o),ok=b.bin&&b.acc,bn=(BANKS.find(x=>x[0]===b.bin)||[0,""])[1];
   if(qrOkNo===o.no)return vQRok(o,amt);
   return `<div class="bar"><button onclick="qrMode=false;view()">← Quay lại</button><b>Chuyển khoản · ${o.tid!=null?esc(tbl(o.tid).name):"#"+o.no}</b></div>
-  <div class="card qr" style="max-width:360px;text-align:center;margin:0 auto">${ok?`<img alt="Mã QR chuyển khoản" src="${qrUrl(vietqr(amt,"DON "+o.no))}"><div class="tot" style="justify-content:center">${fmt(amt)}</div><p class="mu">${esc(bn)} · ${esc(b.acc)}<br>${esc(b.name)}<br>Nội dung: DON ${o.no}</p><p class="mu" style="margin:12px 0">${qrWrong>0?`<b style="color:#ef4444">Đã nhận ${fmt(qrWrong)} nhưng khác số cần thu ${fmt(amt)}. Không tự xác nhận, hãy báo quản lý.</b>`:"Đang chờ khách chuyển khoản…"}</p>${can("pay")?`<button class="g" style="width:100%" onclick="payManual()">Xác nhận đã nhận tiền</button>`:""}`:`<p>Chưa cài đặt ngân hàng nhận tiền.</p><a href="#caidat" onclick="return nav('caidat')">Đến Cài đặt</a>`}</div>`;
+  <div class="card qr" style="max-width:360px;text-align:center;margin:0 auto">${ok?`<img alt="Mã QR chuyển khoản" src="${qrUrl(vietqr(amt,payMsg(o)))}"><div class="tot" style="justify-content:center">${fmt(amt)}</div><p class="mu">${esc(bn)} · ${esc(b.acc)}<br>${esc(b.name)}<br>Nội dung: <b>${esc(payMsg(o))}</b></p><p class="mu" style="margin:12px 0">${qrWrong>0?`<b style="color:#ef4444">Đã nhận ${fmt(qrWrong)} nhưng khác số cần thu ${fmt(amt)}. Không tự xác nhận, hãy báo quản lý.</b>`:"Đang chờ khách chuyển khoản…"}</p>${can("pay")?`<button class="g" style="width:100%" onclick="payManual()">Xác nhận đã nhận tiền</button>`:""}`:`<p>Chưa cài đặt ngân hàng nhận tiền.</p><a href="#caidat" onclick="return nav('caidat')">Đến Cài đặt</a>`}</div>`;
 }
 function vOrder(o){if(qrMode)return vQR(o);if(ck)return vCheckout(o);
   const LD=lineD(o),cats=["Tất cả",...catList()],list=sortM(S.menu.filter(m=>(cat==="Tất cả"||m.cat===cat)&&(!mq.trim()||m.name.toLowerCase().includes(mq.trim().toLowerCase())))),u=unsent(o),t=o.tid!=null?tbl(o.tid):null;
@@ -587,7 +593,7 @@ function vCheckout(o){const t=o.tid!=null?tbl(o.tid):null,u=unsent(o),ok=o.items
   <div class="ckc"><div class="cch">Ưu đãi</div>${vch||`<small class="mu">Đơn này chưa có ưu đãi nào được áp dụng.</small>`}</div>
   <div class="ckc"><div class="cch">Chi tiết thanh toán</div>${sum}${sav>0.5?`<div class="cksv2"><span class="ic">${ico(tag)}</span>Bạn đã tiết kiệm <b>${fmt(sav)}</b> cho đơn này</div>`:""}</div>
   <div class="ckc"><div class="cch">Phương thức thanh toán</div>${rd("Tiền mặt","Tiền mặt","Thu trực tiếp tại quầy","M2 6h20v12H2zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM6 12h.01M18 12h.01","var(--ok)")}${rd("Chuyển khoản","Chuyển khoản","Quét mã QR theo số tiền của đơn","M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4","var(--pr)")}</div>
-  <div class="ckbar"><div class="ckbt"><small class="mu">Tổng thanh toán</small><b>${fmt(stot(o))}</b>${sav>0.5?`<small class="sv">Tiết kiệm ${fmt(sav)}</small>`:""}</div><button class="p" onclick="${cash?"pay('Tiền mặt')":"qrMode=true;qrGot=0;qrOkNo=0;qrOpen=0;qrWrong=0;view()"}" ${ok?"":"disabled"}>${cash?"Xác nhận đã thu tiền":"Hiện mã QR"}</button></div></div>`}
+  <div class="ckbar"><div class="ckbt"><small class="mu">Tổng thanh toán</small><b>${fmt(stot(o))}</b>${sav>0.5?`<small class="sv">Tiết kiệm ${fmt(sav)}</small>`:""}</div><button class="p" onclick="${cash?"pay('Tiền mặt')":"qrMode=true;ensureCode(ordN(cur));qrGot=0;qrOkNo=0;qrOpen=0;qrWrong=0;view()"}" ${ok?"":"disabled"}>${cash?"Xác nhận đã thu tiền":"Hiện mã QR"}</button></div></div>`}
 const pOk=(p,o)=>!(p.dine&&o&&o.tid==null);
 const tierPrice=(p,c)=>{const T=p.tiers||[];return T.length?T[Math.min(c,T.length-1)]:0};
 const grpU=a=>{const g=[];a.forEach(v=>{const l=g[g.length-1];l&&l.v===v?l.n++:g.push({v,n:1})});return g.map(x=>(x.n>1?x.n+" × ":"")+fmt(x.v)).join(" + ")};
@@ -641,8 +647,8 @@ function kitchenSend(){
 function pay(m){
   const o=ordN(cur);if(!o||!o.items.length||o.paid)return;
   const items=o.items.map(i=>{const x=menuOf(i.id);return {id:i.id,orig:x?x.price:0,name:(x?x.name:"?")+(i.n?" ("+i.n+")":""),q:i.q,price:i.p!=null?i.p:(x?x.price:0)}});
-  const now=Date.now(),d=new Date(now),code=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0")+String.fromCharCode(65+Math.random()*26|0,65+Math.random()*26|0)+String(Math.random()*1e4|0).padStart(4,"0");
-  const F=fees(o);S.sales.push({ts:now,opened:o.ts,no:o.no,dn:o.dn,code,type:o.tid!=null?"ban":"ship",table:o.tid!=null?tbl(o.tid).name:"Mang về",cust:o.cust,pax:paxOf(o),staff:o.staff,payBy:meName(),sub:F.sub,pd:F.pd,pn:F.pn,disc:o.disc,md:F.md,sv:F.sv,vat:F.vat,ship:F.ship,km:o.km||0,total:F.total,method:m,ref:(m==="Tiền mặt"?"TM":"QP")+String(Math.random()*1e6|0).padStart(6,"0"),items});
+  const now=Date.now(),d=new Date(now),code=o.code||genCode();
+  const F=fees(o);S.sales.push({ts:now,opened:o.ts,no:o.no,dn:o.dn,code,tc:m==="Tiền mặt"?undefined:payMsg(o),type:o.tid!=null?"ban":"ship",table:o.tid!=null?tbl(o.tid).name:"Mang về",cust:o.cust,pax:paxOf(o),staff:o.staff,payBy:meName(),sub:F.sub,pd:F.pd,pn:F.pn,disc:o.disc,md:F.md,sv:F.sv,vat:F.vat,ship:F.ship,km:o.km||0,total:F.total,method:m,ref:(m==="Tiền mặt"?"TM":"QP")+String(Math.random()*1e6|0).padStart(6,"0"),items});
   o.paid={method:m,ts:Date.now()};qrMode=false;ck=false;edI=null;save();cur=null;view();
 }
 
@@ -654,7 +660,7 @@ async function qrCheck(){
   if(!o||o.paid||qrOkNo===no||!b.acc)return;
   qrBusy=true;
   try{
-    const amt=Math.round(stot(o)),a={p_account:b.acc,p_order:o.no,p_opened:+o.ts||0};
+    const amt=Math.round(stot(o)),a={p_account:b.acc,p_order:o.no,p_opened:+o.ts||0,...(QR_BY_CODE&&o.code?{p_code:payMsg(o)}:{})};
     if(qrOpen!==no){await syRpc("pos_pay_open",{...a,p_amount:amt});if(!qrMode||cur!==no)return;qrOpen=no}
     const r=await syRpc("pos_pay_status",a);
     if(!qrMode||cur!==no)return;
@@ -707,7 +713,7 @@ function vSale(){
   ${s.pd>0.5?`<div class="row"><span class="mu">Khuyến mãi${s.pn?" ("+esc(s.pn)+")":""}</span><span>-${fmt(s.pd)}</span></div>`:""}${(s.md!=null?s.md:dis)>0.5?`<div class="row"><span class="mu">Giảm giá${s.disc?` (${s.disc}%)`:""}</span><span>-${fmt(s.md!=null?s.md:dis)}</span></div>`:""}${s.sv>0.5?`<div class="row"><span class="mu">Phí phục vụ</span><span>${fmt(s.sv)}</span></div>`:""}${s.vat>0.5?`<div class="row"><span class="mu">VAT</span><span>${fmt(s.vat)}</span></div>`:""}
   ${s.ship>0.5?`<div class="row"><span class="mu">Phụ phí ship${s.km?" ("+s.km+" km)":""}</span><span>${fmt(s.ship)}</span></div>`:""}<div class="tot"><span>Tổng cộng</span><span>${fmt(s.total)}</span></div>
   <div class="row"><span class="mu">Đã thu</span><span>${s.cancel?"0đ":fmt(s.total)}</span></div>
-  <p><b>Thanh toán</b></p><div class="card" style="padding:8px 12px">${esc(s.method)} ${s.ref?`<small>${s.ref}</small>`:""} · ${tm(s.ts)} · ${esc(s.payBy||s.staff)}<b style="float:right">${fmt(s.total)}</b></div>
+  <p><b>Thanh toán</b></p><div class="card" style="padding:8px 12px">${esc(s.method)} ${s.ref?`<small>${s.ref}</small>`:""} · ${tm(s.ts)} · ${esc(s.payBy||s.staff)}<b style="float:right">${fmt(s.total)}</b></div>${s.method!=="Tiền mặt"?`<div class="row"><span class="mu">Nội dung CK (đối soát sao kê)</span><b>${esc(s.tc||"DON "+s.no)}</b></div>`:""}
   ${cx?`<div class="bar" style="margin:12px 0 0"><input id="cxr" placeholder="Lý do hủy (bắt buộc)" style="flex:1"><button class="p" onclick="cancelSale(${s.no})">Xác nhận hủy</button><button onclick="cx=false;view()">Thôi</button></div>`:`<div class="bar" style="margin:14px 0 0;justify-content:flex-end">${can("cancel")&&!s.cancel?`<button style="color:#dc2626" onclick="cx=true;view()">Hủy đơn</button>`:""}${can("reprint")?`<button class="p" onclick="printSale(${s.no})">In lại hóa đơn</button>`:""}</div>`}
   </div></div></div>`;
 }
