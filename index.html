@@ -1297,12 +1297,12 @@ async function repDl(){const say=t=>{const e=$("#repm");if(e)e.textContent=t},D=
 
 /* ===== Báo cáo ca làm trong tháng: tên nhân viên, ca chấm từng ngày, tổng giờ làm trong ngày (không có lương) ===== */
 const monOk=s=>nvOk(s)&&s.role!=="Chủ quán"&&(canPay()||s.id===S.me);
-/* 1 công = CONG_H giờ làm trong ngày. Công tối đa 1,00 mỗi ngày; giờ vượt và giờ làm thêm ngoài ca tính vào OT (đơn vị: giờ). Công/OT lấy cùng nguồn với bảng lương. */
-const CONG_H=8;
+/* Giờ làm mỗi ngày: làm đủ ca thì hiện đúng giờ của ca (4 tiếng, 6 tiếng); làm thiếu thì hiện đúng thời gian làm (3 tiếng 40ph). OT = giờ làm thêm ngoài ca. Lấy cùng nguồn với bảng lương. */
+const monT=h=>{const m=Math.round(h*60);if(m<=0)return"-";const g=Math.floor(m/60),p=m%60;return(g?g+" tiếng":"")+(g&&p?" ":"")+(p?p+"ph":"")};
 function monData(){
   const q=(MM||"").split("-"),y=+q[0],mo=+q[1];if(!y||!mo)return null;
   const nd=new Date(y,mo,0).getDate(),a=new Date(y,mo-1,1).getTime(),b=new Date(y,mo,1).getTime(),now=Date.now(),WD=["CN","T2","T3","T4","T5","T6","T7"];
-  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),f2=v=>v>0?v.toFixed(2):"-",body=[];let mk=1;
+  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),body=[];let mk=1;
   L.forEach((s,si)=>{
     const D=Array.from({length:nd},()=>({i:[],o:[],reg:0,ot:0}));
     S.att.filter(x=>x.sid===s.id&&x.in>=a&&x.in<b&&!attDupX(x)).sort((p,r)=>p.in-r.in).forEach(x=>{
@@ -1311,16 +1311,16 @@ function monData(){
     for(const c=new Date(a);c.getTime()<b;c.setDate(c.getDate()+1)){const k=ovKey(c.getTime());
       dayShifts(s.id,k).forEach(z=>{if(!z.st||z.en>now)return;if(shAtt(s.id,z,k))return;D[c.getDate()-1].i.push("VẮNG")})}
     let tc=0,to=0;const cong=[],ot=[];
-    D.forEach(d=>{mk=Math.max(mk,d.i.length);const cg=Math.min(1,d.reg/CONG_H),ov=Math.max(0,d.reg-CONG_H)+d.ot;tc+=cg;to+=ov;cong.push(f2(r2(cg)));ot.push(f2(r2(ov)))});
+    D.forEach(d=>{mk=Math.max(mk,d.i.length);tc+=d.reg;to+=d.ot;cong.push(monT(d.reg));ot.push(monT(d.ot))});
     body.push([si+1,"NV"+String(s.id).padStart(3,"0"),s.name,"Vào",...D.map(d=>d.i.join(" | ")),""],
       ["","","","Ra",...D.map(d=>d.o.join(" | ")),""],
-      ["","","","Công",...cong,tc>0?r2(tc).toFixed(2):"0.00"],
-      ["","","","OT",...ot,to>0?r2(to).toFixed(2):"0.00"])});
+      ["","","","Giờ làm",...cong,monT(tc)],
+      ["","","","OT",...ot,monT(to)])});
   const st=S.store||{},cols=4+nd+1,pad=r=>r.concat(Array(Math.max(0,cols-r.length)).fill("")),dd=hz(1)+"/"+hz(mo)+"/"+y,de=hz(nd)+"/"+hz(mo)+"/"+y;
   const head=[[(st.name||"").toUpperCase()],st.addr?["Địa chỉ: "+st.addr]:[],["BẢNG THỐNG KÊ CHẤM CÔNG CHI TIẾT TỪ NGÀY "+dd+" ĐẾN NGÀY "+de],[],
     ["STT","MÃ NV","TÊN NV","",...Array.from({length:nd},(_,i)=>hz(i+1)),"Tổng cộng"],
     ["","","","",...Array.from({length:nd},(_,i)=>WD[new Date(y,mo-1,i+1).getDay()]),""]];
-  const foot=[[],["Ghi chú: 1 công = "+CONG_H+" giờ làm; công tối đa 1,00 mỗi ngày. OT tính bằng giờ (giờ làm vượt "+CONG_H+" giờ/ngày và giờ làm thêm ngoài ca). VẮNG = có ca xếp lịch nhưng không chấm công. Ngày làm ngoài lịch ca đã chốt không tính công."]];
+  const foot=[[],["Ghi chú: Giờ làm = số giờ làm trong ca (làm đủ ca hiện đúng giờ của ca, làm thiếu hiện đúng thời gian đã làm). OT = giờ làm thêm ngoài ca. VẮNG = có ca xếp lịch nhưng không chấm công. Ngày làm ngoài lịch ca đã chốt không tính giờ."]];
   return{y,mo,n:L.length,cols,nd,mk,aoa:[...head,...body,...foot].map(pad)}}
 function monSet(m,y){const q=(MM||ymd(Date.now()).slice(0,7)).split("-");MM=(y||q[0])+"-"+hz(m||q[1])}
 function monPick(){const q=(MM||ymd(Date.now()).slice(0,7)).split("-"),cy=new Date().getFullYear(),y0=Math.min(cy-3,+q[0]),y1=Math.max(cy+1,+q[0]);
@@ -1337,7 +1337,7 @@ async function monDl(){
   say("Đang tạo file…");
   let data,ext;
   try{const X=await loadX(),wb=X.utils.book_new(),w=X.utils.aoa_to_sheet(D.aoa);
-    w["!cols"]=[{wch:5},{wch:9},{wch:24},{wch:7},...Array.from({length:D.nd},()=>({wch:D.mk>1?14:8})),{wch:11}];
+    w["!cols"]=[{wch:5},{wch:9},{wch:24},{wch:8},...Array.from({length:D.nd},()=>({wch:D.mk>1?14:12})),{wch:14}];
     const mg=Math.min(14,D.cols-1);w["!merges"]=[0,1,2].map(r=>({s:{r,c:0},e:{r,c:mg}}));w["!merges"].push({s:{r:D.aoa.length-1,c:0},e:{r:D.aoa.length-1,c:Math.min(24,D.cols-1)}});
     X.utils.book_append_sheet(wb,w,"Chấm công "+hz(D.mo)+"-"+D.y);
     data=X.write(wb,{bookType:"xlsx",type:"array"});ext="xlsx"}
