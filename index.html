@@ -877,7 +877,7 @@ function vAtt0(){
   const mn=Math.round(mk.reduce((x,a)=>x+(a.out-a.in),0)/6e4),dur=mn>=60?Math.floor(mn/60)+" giờ "+(mn%60)+" phút":mn+" phút";
   return `<h2 style="margin-top:0">Chấm công</h2><div class="card bar" style="padding:16px;margin-bottom:14px"><div><small>${esc(me.name)} · ${esc(me.role)}</small><div style="font-size:22px;font-weight:700">${open?"Vào ca lúc "+tm(open.in):"Chưa vào ca"}</div><small>Tháng này: ${mk.length} ca · ${dur}</small></div><button class="${open?"":"g"}" style="margin-left:auto;padding:12px 22px;font-size:16px${open?";background:#dc2626;border-color:#dc2626;color:#fff;font-weight:600":""}" onclick="clockGo()"${!open&&gt?" disabled":""}>${open?"Ra ca":"Vào ca"}</button></div><div id="ck_m">${lkHtml()}</div>${!open&&gt?`<div class="card" style="margin-bottom:14px;border-color:#d97706"><small style="color:#d97706">${esc(gt)}</small></div>`:""}${!open&&sh&&!gt?shiftForm(me):""}${open&&so?closeForm(me,open):""}
   <div id="att_day">${attDay()}</div>
-  <div class="bar" style="margin:18px 0 6px"><h3 style="margin:0">Lịch sử chấm công</h3></div><div class="bar" style="margin:0 0 6px">${dtg("at","from")}<span class="mu">→</span>${dtg("at","to")}<button onclick="arange('d')">Hôm nay</button><button onclick="arange('y')">Hôm qua</button><button onclick="arange('7')">7 ngày</button><button onclick="arange('m')">Tháng này</button><button onclick="arange('all')">Tất cả ngày</button></div><p class="mu" id="att_sub" style="margin:0 0 8px">${attSum()}</p><div class="card scroll"><table><thead><tr><th>Ngày</th><th>Nhân viên</th><th>Vai trò</th><th>Vào</th><th>Ra</th><th>Thời lượng</th><th>Đối chiếu tiền</th><th>Ghi chú ca</th></tr></thead><tbody id="att_tb">${attTb()}</tbody></table></div>${vMon()}${vRank()}${vShip()}${vPay()}${canPay()?vRep():""}${aeM?attEdModal():""}`;
+  <div class="bar" style="margin:18px 0 6px"><h3 style="margin:0">Lịch sử chấm công</h3></div><div class="bar" style="margin:0 0 6px">${dtg("at","from")}<span class="mu">→</span>${dtg("at","to")}<button onclick="arange('d')">Hôm nay</button><button onclick="arange('y')">Hôm qua</button><button onclick="arange('7')">7 ngày</button><button onclick="arange('m')">Tháng này</button><button onclick="arange('all')">Tất cả ngày</button></div><p class="mu" id="att_sub" style="margin:0 0 8px">${attSum()}</p><div class="card scroll"><table><thead><tr><th>Ngày</th><th>Nhân viên</th><th>Vai trò</th><th>Vào</th><th>Ra</th><th>Thời lượng</th><th>Đối chiếu tiền</th><th>Ghi chú ca</th></tr></thead><tbody id="att_tb">${attTb()}</tbody></table></div>${vMon()}${vMore()}${aeM?attEdModal():""}`;
 }
 let atab="cc",wkv=null,schm=null;
 const nextMon=o=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+7*o);return ovKey(d.getTime())};
@@ -1121,7 +1121,7 @@ const nf=n=>_nfv.format(+(+n).toFixed(2)),DAY=864e5;
 function rg(k){const t=new Date().setHours(0,0,0,0),m=new Date(t),y=m.getFullYear(),o=m.getMonth();let a=t,b=t+DAY;if(k==="yday"){a=t-DAY;b=t}else if(k==="7")a=t-6*DAY;else if(k==="30")a=t-29*DAY;else if(k==="m")a=new Date(y,o,1).getTime();else if(k==="pm"){a=new Date(y,o-1,1).getTime();b=new Date(y,o,1).getTime()}return[a,b]}
 let ad=dk(Date.now()),pfr=ad.slice(0,8)+"01",pto=ad;
 const hrs=a=>((a.out||Date.now())-a.in)/36e5,hm=h=>Math.floor(h)+"g "+String(Math.round(h%1*60)).padStart(2,"0")+"p";
-let AF={from:ymd(Date.now()),to:ymd(Date.now())},MM=ymd(Date.now()).slice(0,7),MS="";
+let AF={from:ymd(Date.now()),to:ymd(Date.now())},MM=ymd(Date.now()).slice(0,7),MS="",ATX=false;
 const attLH=()=>{const sw=AF.from&&AF.to&&AF.from>AF.to;return sw?[AF.to,AF.from]:[AF.from,AF.to]};
 const attIn=a=>{if(attDupX(a))return false;if(!(canPay()||a.sid===S.me))return false;const st0=S.staff.find(s=>s.id===a.sid);if(st0&&st0.role==="Chủ quán")return false;const[lo,hi]=attLH(),d=dk(a.in);return !(lo&&d<lo)&&!(hi&&d>hi)};
 const attRows=()=>S.att.filter(attIn).slice().reverse().slice(0,300);
@@ -1295,53 +1295,56 @@ async function repDl(){const say=t=>{const e=$("#repm");if(e)e.textContent=t},D=
   catch(e){if(e&&e.code==="declined"){say("Bạn đã hủy tải.");return}}
   try{const bl=new Blob([data],{type:ext==="xlsx"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"text/csv"}),u=URL.createObjectURL(bl),a=document.createElement("a");a.href=u;a.download=f;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);say("Đã tạo "+f)}catch(e){say("Không tải được file.")}}
 
-/* ===== Tải bảng chấm công cả tháng (gửi nhân viên kiểm tra, không có tiền lương) ===== */
+/* ===== Báo cáo ca làm trong tháng: tên nhân viên, ca chấm từng ngày, tổng giờ làm trong ngày (không có lương) ===== */
 const monOk=s=>nvOk(s)&&s.role!=="Chủ quán"&&(canPay()||s.id===S.me);
+const monHm=h=>{const m=Math.round(h*60);return Math.floor(m/60)+"g "+hz(m%60)+"p"};
 function monData(){
   const q=(MM||"").split("-"),y=+q[0],mo=+q[1];if(!y||!mo)return null;
-  const a=new Date(y,mo-1,1).getTime(),b=new Date(y,mo,1).getTime(),nd=new Date(y,mo,0).getDate(),now=Date.now(),WD=["CN","T2","T3","T4","T5","T6","T7"];
-  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),det=[],mx=[];
+  const a=new Date(y,mo-1,1).getTime(),b=new Date(y,mo,1).getTime(),now=Date.now(),WD=["CN","T2","T3","T4","T5","T6","T7"];
+  const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),blocks=[];let K=2;
   L.forEach(s=>{
-    const cell=Array.from({length:nd},()=>[]),T={n:0,h:0,late:0,abs:0};
+    const days={},day=k=>days[k]||(days[k]={k,sh:[],h:0,nt:[]});
     S.att.filter(x=>x.sid===s.id&&x.in>=a&&x.in<b&&!attDupX(x)).sort((p,r)=>p.in-r.in).forEach(x=>{
-      const m=mOf(x),o=m.o,d=new Date(x.in),di=d.getDate()-1;
-      let st=!o?"Ngoài lịch":(m.late?"Đi trễ "+m.late+" phút":"Đúng giờ");
-      if(!x.out)st="Đang làm"+(m.late?" (trễ "+m.late+" phút)":"");
-      if(x.exc)st+=" · đã miễn trừ";
-      T.n++;if(x.out)T.h+=m.raw;if(m.late)T.late++;
-      cell[di].push(tm(x.in)+"–"+(x.out?tm(x.out):"…")+(m.late?" (trễ "+m.late+"p)":""));
-      det.push({t:x.in,r:[ovKey(x.in).split("-").reverse().join("/"),WD[d.getDay()],s.name,s.role||"",o?(o.st?tm(o.st)+"–"+tm(o.st+o.h*36e5):o.h+" giờ"):"Không có ca xếp",tm(x.in),x.out?tm(x.out):"Đang làm",x.out?r2(m.raw):"",st,x.adj?(x.adj.add?"Quản lý chấm công hộ":"Quản lý chỉnh giờ"):""]});
-    });
+      const m=mOf(x),d=day(ovKey(x.in));
+      d.sh.push(tm(x.in)+" – "+(x.out?tm(x.out):"đang làm"));if(x.out)d.h+=m.raw;
+      if(m.late)d.nt.push("Trễ "+m.late+" phút"+(x.exc?" (đã miễn trừ)":""));
+      if(!m.o)d.nt.push("Ngoài lịch");
+      if(x.adj)d.nt.push(x.adj.add?"Quản lý chấm công hộ":"Quản lý chỉnh giờ")});
     for(const c=new Date(a);c.getTime()<b;c.setDate(c.getDate()+1)){const k=ovKey(c.getTime());
       dayShifts(s.id,k).forEach(z=>{if(!z.st||z.en>now)return;if(shAtt(s.id,z,k))return;
-        T.abs++;cell[c.getDate()-1].push("VẮNG");
-        det.push({t:z.st,r:[k.split("-").reverse().join("/"),WD[c.getDay()],s.name,s.role||"",tm(z.st)+"–"+tm(z.en),"—","—","","Vắng ca (không chấm công)",""]})})}
-    mx.push([s.name,s.role||"",...cell.map(c=>c.join(" | ")),T.n,r2(T.h),T.late,T.abs])});
-  det.sort((p,r)=>p.t-r.t||String(p.r[2]).localeCompare(String(r.r[2])));
-  const hd=["Nhân viên","Vai trò",...Array.from({length:nd},(_,i)=>{const d=new Date(y,mo-1,i+1);return (i+1)+" "+WD[d.getDay()]}),"Tổng số ca","Tổng giờ làm","Số lần đi trễ","Số ca vắng"];
+        const d=day(k);d.sh.push("VẮNG (ca "+tm(z.st)+" – "+tm(z.en)+")");d.nt.push("Có ca xếp lịch nhưng không chấm công");d.abs=(d.abs||0)+1})}
+    const ds=Object.values(days).sort((p,r)=>p.k<r.k?-1:1);
+    ds.forEach(d=>{K=Math.max(K,d.sh.length)});
+    blocks.push({s,ds})});
+  const hd=["Nhân viên","Ngày","Thứ"],ca=n=>Array.from({length:K},(_,i)=>i<n.length?n[i]:""),rows=[];
+  for(let i=1;i<=K;i++)hd.push("Ca "+i);hd.push("Tổng giờ làm trong ngày","Số giờ (để cộng)","Ghi chú");
+  blocks.forEach(B=>{let H=0,nc=0,na=0,nl=0;
+    B.ds.forEach(d=>{const p=pD(d.k);H+=d.h;nc+=d.sh.filter(t=>t.indexOf("VẮNG")!==0).length;na+=d.abs||0;nl+=d.nt.filter(t=>t.indexOf("Trễ")===0).length;
+      rows.push([B.s.name,dmy(d.k),WD[p.getDay()],...ca(d.sh),d.h?monHm(d.h):"",d.h?r2(d.h):"",d.nt.join("; ")])});
+    rows.push(["TỔNG "+B.s.name,B.ds.filter(d=>d.sh.some(t=>t.indexOf("VẮNG")!==0)).length+" ngày đi làm","",...ca([nc+" ca"]),monHm(H),r2(H),(nl?nl+" lần trễ":"")+(nl&&na?" · ":"")+(na?na+" ca vắng":"")]);
+    rows.push([])});
   const nm=(S.store&&S.store.name)||"";
-  return{y,mo,mx:[[("BẢNG CHẤM CÔNG THÁNG "+hz(mo)+"/"+y+(nm?" · "+nm:"")).toUpperCase()],["Nhân viên kiểm tra giờ vào – ra của mình, nếu có sai sót báo quản lý. VẮNG = có ca xếp lịch nhưng không chấm công."],[],hd,...mx],
-    dh:["Ngày","Thứ","Nhân viên","Vai trò","Ca xếp lịch","Giờ vào","Giờ ra","Số giờ làm","Trạng thái","Ghi chú"],dr:det.map(x=>x.r),n:L.length,cols:hd.length}}
+  return{y,mo,n:L.length,cols:hd.length,K,
+    aoa:[[("BÁO CÁO CA LÀM THÁNG "+hz(mo)+"/"+y+(nm?" · "+nm:"")).toUpperCase()],["Nhân viên kiểm tra ca làm và số giờ mỗi ngày của mình, nếu có sai sót báo quản lý."],[],hd,...rows]}}
 function vMon(){
   const list=S.staff.filter(monOk);if(!list.length)return"";
-  return `<div class="card" style="margin-top:12px"><div class="bar" style="margin:0 0 6px"><b style="font-size:16px">Tải bảng chấm công tháng</b></div>
-  <p class="mu" style="margin:0 0 10px">Chọn tháng rồi tải file Excel để gửi nhân viên kiểm tra. Trang "Bảng công" là bảng nhân viên × từng ngày trong tháng, trang "Chi tiết" liệt kê từng ca (giờ vào, giờ ra, đi trễ, vắng ca). File không có thông tin lương.</p>
-  <div class="bar" style="margin:0"><input type="month" value="${esc(MM)}" onchange="MM=this.value"> ${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải bảng chấm công (Excel)</button></div><small id="monm" class="mu"></small></div>`}
+  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Báo cáo ca làm tháng:</span><input type="month" value="${esc(MM)}" onchange="MM=this.value">${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo (Excel)</button><small id="monm" class="mu"></small></div>`}
+function vMore(){
+  return `<details style="margin-top:14px" ${ATX?"open":""} ontoggle="ATX=this.open"><summary style="cursor:pointer;font-weight:600;padding:8px 0">Xếp hạng ship · Đơn ship · Bảng lương${canPay()?" · Báo cáo đi trễ":""}</summary>${vRank()}${vShip()}${vPay()}${canPay()?vRep():""}</details>`}
 async function monDl(){
   const say=t=>{const e=$("#monm");if(e)e.textContent=t},D=monData();
   if(!D){say("Hãy chọn tháng cần tải.");return}
-  if(!D.n){say("Không có nhân viên nào để xuất.");return}
+  if(!D.n){say("Không có nhân viên để xuất.");return}
   say("Đang tạo file…");
   let data,ext;
-  try{const X=await loadX(),wb=X.utils.book_new(),w1=X.utils.aoa_to_sheet(D.mx),w2=X.utils.aoa_to_sheet([D.dh,...D.dr]);
-    w1["!cols"]=Array.from({length:D.cols},(_,i)=>({wch:i===0?20:i===1?12:i>=D.cols-4?13:24}));
-    w1["!merges"]=[{s:{r:0,c:0},e:{r:0,c:5}},{s:{r:1,c:0},e:{r:1,c:11}}];
-    w2["!cols"]=[12,6,20,14,16,10,10,12,24,22].map(w=>({wch:w}));
-    X.utils.book_append_sheet(wb,w1,"Bảng công");X.utils.book_append_sheet(wb,w2,"Chi tiết");
+  try{const X=await loadX(),wb=X.utils.book_new(),w=X.utils.aoa_to_sheet(D.aoa);
+    w["!cols"]=Array.from({length:D.cols},(_,i)=>({wch:i===0?24:i===1?14:i===2?6:i<3+D.K?26:i===3+D.K?20:i===4+D.K?16:34}));
+    w["!merges"]=[{s:{r:0,c:0},e:{r:0,c:Math.min(6,D.cols-1)}},{s:{r:1,c:0},e:{r:1,c:Math.min(8,D.cols-1)}}];
+    X.utils.book_append_sheet(wb,w,"Ca làm trong tháng");
     data=X.write(wb,{bookType:"xlsx",type:"array"});ext="xlsx"}
-  catch(e){const c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';data="\ufeff"+[...D.mx,[],D.dh,...D.dr].map(r=>r.map(c).join(",")).join("\r\n");ext="csv"}
+  catch(e){const c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';data="\ufeff"+D.aoa.map(r=>r.map(c).join(",")).join("\r\n");ext="csv"}
   const who=MS?"_"+((S.staff.find(s=>String(s.id)===String(MS))||{}).name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/[^A-Za-z0-9]+/g,"-"):"";
-  const f="bang-cham-cong_"+D.y+"-"+hz(D.mo)+who+"."+ext;
+  const f="ca-lam_"+D.y+"-"+hz(D.mo)+who+"."+ext;
   try{const dl=typeof claude!=="undefined"&&claude.use?await claude.use("downloads"):null;
     if(dl){await dl.save({filename:f,data:ext==="xlsx"?data.slice(0):data});say("Đã lưu "+f);return}}
   catch(e){if(e&&e.code==="declined"){say("Bạn đã hủy tải.");return}}
