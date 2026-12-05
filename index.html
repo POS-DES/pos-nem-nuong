@@ -1303,6 +1303,7 @@ function monData(){
   const q=(MM||"").split("-"),y=+q[0],mo=+q[1];if(!y||!mo)return null;
   const nd=new Date(y,mo,0).getDate(),a=new Date(y,mo-1,1).getTime(),b=new Date(y,mo,1).getTime(),now=Date.now(),WD=["CN","T2","T3","T4","T5","T6","T7"];
   const L=S.staff.filter(monOk).filter(s=>!MS||String(s.id)===String(MS)),st=S.store||{},staff=[];
+  const rate=st.com!=null?+st.com||0:2000,le=new Set(leIds()),sp=S.sales.filter(x=>!x.cancel&&x.type==="ship"&&x.ts>=a&&x.ts<b),leQ=x=>x.items.filter(i=>le.has(i.id)).reduce((u,i)=>u+i.q,0);
   L.forEach((s,si)=>{
     const D=Array.from({length:nd},()=>({p:[],ab:0,reg:0,ot:0,pay:0}));
     S.att.filter(x=>x.sid===s.id&&x.in>=a&&x.in<b&&!attDupX(x)).sort((p,r)=>p.in-r.in).forEach(x=>{
@@ -1311,51 +1312,52 @@ function monData(){
     for(const c=new Date(a);c.getTime()<b;c.setDate(c.getDate()+1)){const k=ovKey(c.getTime());
       dayShifts(s.id,k).forEach(z=>{if(!z.st||z.en>now)return;if(shAtt(s.id,z,k))return;D[c.getDate()-1].ab++})}
     let tr=0,tp=0;D.forEach(d=>{tr+=d.reg;tp+=d.pay});
+    const hh=sp.filter(x=>x.staff===s.name).reduce((u,x)=>u+leQ(x),0)*rate,ph=S.att.filter(x=>x.sid===s.id&&x.in>=a&&x.in<b&&!attDupX(x)).reduce((u,x)=>u+(x.comp||0),0);
     staff.push({no:si+1,code:"NV"+String(s.id).padStart(3,"0"),name:s.name,
       io:D.map(d=>[...d.p.map(x=>x[0]+"\n"+x[1]),...(d.ab?["VẮNG"]:[])].join("\n")),
       io1:D.map(d=>[...d.p.map(x=>x[0]+" - "+x[1]),...(d.ab?["VẮNG"]:[])].join(" | ")),
-      gl:D.map(d=>monT(d.reg)),tg:monT(tr),hr:tr,pay:Math.round(tp)})});
-  const dd=hz(1)+"/"+hz(mo)+"/"+y,de=hz(nd)+"/"+hz(mo)+"/"+y,cols=4+nd+2,pad=r=>r.concat(Array(Math.max(0,cols-r.length)).fill(""));
+      gl:D.map(d=>monT(d.reg)),tg:monT(tr),hr:tr,pay:Math.round(tp),hh:hh,ph:ph,tt:Math.round(tp)+hh-ph})});
+  const dd=hz(1)+"/"+hz(mo)+"/"+y,de=hz(nd)+"/"+hz(mo)+"/"+y,cols=4+nd+5,pad=r=>r.concat(Array(Math.max(0,cols-r.length)).fill(""));
   const title="BẢNG THỐNG KÊ CHẤM CÔNG CHI TIẾT TỪ NGÀY "+dd+" ĐẾN NGÀY "+de,name=(st.name||"").toUpperCase(),addr=st.addr?"Địa chỉ: "+st.addr:"";
-  const note="Ghi chú: Thành tiền = tiền lương giờ theo giờ tính lương trong tháng (đã gồm hệ số ngày lễ, lương giờ riêng, trừ đi trễ nếu có), chưa gồm hoa hồng ship và tiền bù thiếu ca. Giờ làm tính theo ca đã xếp lịch: vào sớm tính từ giờ vào ca, vào trễ theo quy tắc trong app, ra sớm tính đúng thời gian đã làm, ra muộn chỉ tính đến hết ca (không tính OT). VẮNG = có ca xếp lịch nhưng không chấm công.";
+  const note="Ghi chú: Thành tiền = tiền lương giờ theo giờ tính lương trong tháng (đã gồm hệ số ngày lễ, lương giờ riêng, trừ đi trễ nếu có). Hoa hồng = số suất lẻ ship đã giao × "+nf(rate)+" đ/suất. Phạt = tiền bù thiếu ca bị trừ vào lương. Tổng tiền = Thành tiền + Hoa hồng − Phạt. Giờ làm tính theo ca đã xếp lịch: vào sớm tính từ giờ vào ca, vào trễ theo quy tắc trong app, ra sớm tính đúng thời gian đã làm, ra muộn chỉ tính đến hết ca (không tính OT). VẮNG = có ca xếp lịch nhưng không chấm công.";
   const wd=Array.from({length:nd},(_,i)=>WD[new Date(y,mo-1,i+1).getDay()]),dn=Array.from({length:nd},(_,i)=>hz(i+1));
-  const body=[],TH=staff.reduce((u,t)=>u+t.hr,0),TP=staff.reduce((u,t)=>u+t.pay,0);staff.forEach(t=>{body.push([t.no,t.code,t.name,"Vào/Ra",...t.io1,"",""],["","","","Giờ làm",...t.gl,t.tg,t.pay])});body.push(["","","TỔNG CỘNG","",...Array(nd).fill(""),monT(TH),TP]);
-  return{y,mo,nd,cols,n:L.length,staff,th:TH,tp:TP,wd,dn,title,name,addr,note,
-    aoa:[[name],[addr],[title],[],["STT","MÃ NV","TÊN NV","",...dn,"Tổng cộng","Thành tiền"],["","","","",...wd,"",""],...body,[],[note]].map(pad)}}
+  const body=[],TH=staff.reduce((u,t)=>u+t.hr,0),TP=staff.reduce((u,t)=>u+t.pay,0),THH=staff.reduce((u,t)=>u+t.hh,0),TPH=staff.reduce((u,t)=>u+t.ph,0),TTT=staff.reduce((u,t)=>u+t.tt,0);staff.forEach(t=>{body.push([t.no,t.code,t.name,"Vào/Ra",...t.io1,"","","","",""],["","","","Giờ làm",...t.gl,t.tg,t.pay,t.hh,t.ph,t.tt])});body.push(["","","TỔNG CỘNG","",...Array(nd).fill(""),monT(TH),TP,THH,TPH,TTT]);
+  return{y,mo,nd,cols,n:L.length,staff,th:TH,tp:TP,thh:THH,tph:TPH,ttt:TTT,wd,dn,title,name,addr,note,
+    aoa:[[name],[addr],[title],[],["STT","MÃ NV","TÊN NV","",...dn,"Tổng cộng","Thành tiền","Hoa hồng","Phạt","Tổng tiền"],["","","","",...wd,"","","","",""],...body,[],[note]].map(pad)}}
 /* File Excel có kẻ ô, in khổ ngang vừa 1 trang (cần mạng để tải thư viện ExcelJS; không được thì dùng bản đơn giản) */
 function loadE(){return new Promise((res,rej)=>{if(window.ExcelJS)return res(window.ExcelJS);const e=document.createElement("script");e.src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js";e.onload=()=>window.ExcelJS?res(window.ExcelJS):rej(new Error("x"));e.onerror=()=>rej(new Error("x"));document.head.appendChild(e)})}
 async function monXlsx(D){
   const E=await loadE(),wb=new E.Workbook(),ws=wb.addWorksheet("Chấm công "+hz(D.mo)+"-"+D.y,{views:[{state:"frozen",xSplit:4,ySplit:6}],pageSetup:{orientation:"landscape",paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:"5:6",margins:{left:.3,right:.3,top:.4,bottom:.4,header:.2,footer:.2}}});
-  const T=D.nd+5,P=T+1,ln={style:"thin",color:{argb:"FF000000"}},bd={top:ln,left:ln,bottom:ln,right:ln},gray={type:"pattern",pattern:"solid",fgColor:{argb:"FF00CCFF"}},grn={type:"pattern",pattern:"solid",fgColor:{argb:"FFE2EFD9"}},
-    ct={vertical:"middle",horizontal:"center",wrapText:true},lf={vertical:"middle",horizontal:"left",wrapText:true},fn=(o)=>Object.assign({name:"Times New Roman",size:9},o||{});
-  ws.columns=[{width:5},{width:9},{width:21},{width:8},...Array.from({length:D.nd},()=>({width:10})),{width:14},{width:17}];
+  const T=D.nd+5,P=T+1,LC=T+4,ln={style:"thin",color:{argb:"FF000000"}},bd={top:ln,left:ln,bottom:ln,right:ln},gray={type:"pattern",pattern:"solid",fgColor:{argb:"FF00CCFF"}},grn={type:"pattern",pattern:"solid",fgColor:{argb:"FFE2EFD9"}},
+    ct={vertical:"middle",horizontal:"center",wrapText:true},lf={vertical:"middle",horizontal:"left",wrapText:true},fn=(o)=>Object.assign({name:"Times New Roman",size:9},o||{}),NF='#,##0" đ";-#,##0" đ";"-"';
+  ws.columns=[{width:5},{width:9},{width:21},{width:8},...Array.from({length:D.nd},()=>({width:10})),{width:14},{width:17},{width:15},{width:15},{width:17}];
   const put=(r,c,v,o)=>{const x=ws.getCell(r,c);x.value=v;if(o){if(o.font)x.font=o.font;if(o.al)x.alignment=o.al;if(o.fill)x.fill=o.fill;if(o.bd)x.border=o.bd}return x};
   put(1,1,D.name,{font:fn({bold:true,size:12}),al:{vertical:"middle",horizontal:"left"}});
   put(2,1,D.addr,{font:fn({size:9}),al:{vertical:"middle",horizontal:"left"}});
   put(3,1,D.title,{font:fn({bold:true,size:12}),al:{vertical:"middle",horizontal:"left"}});
   ws.getRow(1).height=18;ws.getRow(3).height=20;
-  const H1=["STT","MÃ NV","TÊN NV","",...D.dn,"Tổng cộng","Thành tiền"],H2=["","","","",...D.wd,"",""];
-  for(let c=1;c<=P;c++){const sun=H2[c-1]==="CN";
+  const H1=["STT","MÃ NV","TÊN NV","",...D.dn,"Tổng cộng","Thành tiền","Hoa hồng","Phạt","Tổng tiền"],H2=["","","","",...D.wd,"","","","",""];
+  for(let c=1;c<=LC;c++){const sun=H2[c-1]==="CN";
     put(5,c,H1[c-1],{font:fn({bold:true}),al:ct,fill:gray,bd});
     put(6,c,H2[c-1],{font:fn({bold:sun,color:{argb:sun?"FFC00000":"FF444444"}}),al:ct,fill:(c>4&&c<T)?undefined:gray,bd})}
-  [1,2,3,4,T,P].forEach(c=>ws.mergeCells(5,c,6,c));
+  [1,2,3,4,T,P,P+1,P+2,P+3].forEach(c=>ws.mergeCells(5,c,6,c));
   ws.getRow(5).height=18;ws.getRow(6).height=15;
   let r=7;
   D.staff.forEach(t=>{
     const R=[[t.no,t.code,t.name,"Vào/Ra",...t.io,""],["","","","Giờ làm",...t.gl,t.tg]];
     for(let k=0;k<2;k++)for(let c=1;c<=T;c++){const v=R[k][c-1],day=c>4&&c<T,vang=k===0&&day&&String(v).indexOf("VẮNG")>=0;
       put(r+k,c,v===""?null:v,{font:fn({bold:c===T||c===4||c===3&&k===0,size:c===3?10:9,color:{argb:vang?"FFC00000":(v==="-"?"FF9A9A9A":"FF000000")}}),al:c===3?lf:ct,fill:(k===1&&c>=4)?grn:undefined,bd})}
-    put(r,P,t.pay,{font:fn({bold:true,size:10}),al:ct,bd});ws.getCell(r,P).numFmt='#,##0" đ"';put(r+1,P,null,{bd});ws.mergeCells(r,P,r+1,P);
+    [t.pay,t.hh,t.ph,t.tt].forEach((v,i)=>{put(r,P+i,v,{font:fn({bold:true,size:10,color:{argb:i===2&&v>0?"FFC00000":"FF000000"}}),al:ct,bd});ws.getCell(r,P+i).numFmt=NF;put(r+1,P+i,null,{bd});ws.mergeCells(r,P+i,r+1,P+i)});
     const lines=Math.max(2,...t.io.map(v=>String(v).split("\n").length));
     ws.getRow(r).height=Math.max(28,12*lines);
     ws.getRow(r+1).height=15;
     [1,2,3].forEach(c=>ws.mergeCells(r,c,r+1,c));
     r+=2});
   {const yl={type:"pattern",pattern:"solid",fgColor:{argb:"FFFFF2CC"}};
-   for(let c=1;c<=P;c++)put(r,c,null,{fill:yl,bd,font:fn({bold:true,size:10}),al:ct});
+   for(let c=1;c<=LC;c++)put(r,c,null,{fill:yl,bd,font:fn({bold:true,size:10}),al:ct});
    put(r,1,"TỔNG CỘNG (CHI LƯƠNG NHÂN VIÊN)",{font:fn({bold:true,size:10}),al:{vertical:"middle",horizontal:"right"},fill:yl,bd});ws.mergeCells(r,1,r,T-1);
    put(r,T,monT(D.th),{font:fn({bold:true,size:10}),al:ct,fill:yl,bd});
-   put(r,P,D.tp,{font:fn({bold:true,size:11,color:{argb:"FFC00000"}}),al:ct,fill:yl,bd});ws.getCell(r,P).numFmt='#,##0" đ"';
+   [D.tp,D.thh,D.tph,D.ttt].forEach((v,i)=>{put(r,P+i,v,{font:fn({bold:true,size:11,color:{argb:(i===2||i===3)?"FFC00000":"FF000000"}}),al:ct,fill:yl,bd});ws.getCell(r,P+i).numFmt=NF});
    ws.getRow(r).height=24;r++}
   put(r+1,1,D.note,{font:fn({italic:true,size:8,color:{argb:"FF555555"}}),al:{vertical:"middle",horizontal:"left"}});
   return await wb.xlsx.writeBuffer()}
@@ -1429,7 +1431,7 @@ function monPick(){const q=(MM||ymd(Date.now()).slice(0,7)).split("-"),cy=new Da
   return `<select onchange="monSet(this.value,null)">${Array.from({length:12},(_,i)=>`<option value="${i+1}" ${+q[1]===i+1?"selected":""}>Tháng ${i+1}</option>`).join("")}</select><select onchange="monSet(null,this.value)">${Array.from({length:y1-y0+1},(_,i)=>`<option value="${y0+i}" ${+q[0]===y0+i?"selected":""}>Năm ${y0+i}</option>`).join("")}</select>`}
 function vMon(){
   const list=S.staff.filter(monOk);if(!list.length)return"";
-  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Bảng chấm công tháng:</span>${monPick()}${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo (Excel)</button><button class="p" onclick="comDl()">Tải hoa hồng (Excel)</button><small id="monm" class="mu"></small></div>`}
+  return `<div class="bar" style="margin:10px 0 6px"><span class="mu">Bảng chấm công tháng:</span>${monPick()}${canPay()?`<select onchange="MS=this.value"><option value="">Tất cả nhân viên</option>${list.map(s=>`<option value="${esc(String(s.id))}" ${String(s.id)===String(MS)?"selected":""}>${esc(s.name)}</option>`).join("")}</select>`:""}<button class="p" onclick="monDl()">Tải báo cáo tổng ngày công (Excel)</button><button class="p" onclick="comDl()">Tải hoa hồng (Excel)</button><small id="monm" class="mu"></small></div>`}
 function vMore(){
   return `<details style="margin-top:14px" ${ATX?"open":""} ontoggle="ATX=this.open"><summary style="cursor:pointer;font-weight:600;padding:8px 0">Xếp hạng ship · Đơn ship · Bảng lương${canPay()?" · Báo cáo đi trễ":""}</summary>${vRank()}${vShip()}${vPay()}${canPay()?vRep():""}</details>`}
 async function monDl(){
@@ -1441,7 +1443,7 @@ async function monDl(){
   try{data=await monXlsx(D);ext="xlsx"}
   catch(e1){
     try{const X=await loadX(),wb=X.utils.book_new(),w=X.utils.aoa_to_sheet(D.aoa);
-      w["!cols"]=[{wch:5},{wch:9},{wch:22},{wch:8},...Array.from({length:D.nd},()=>({wch:12})),{wch:14},{wch:16}];
+      w["!cols"]=[{wch:5},{wch:9},{wch:22},{wch:8},...Array.from({length:D.nd},()=>({wch:12})),{wch:14},{wch:16},{wch:14},{wch:14},{wch:16}];
       X.utils.book_append_sheet(wb,w,"Chấm công "+hz(D.mo)+"-"+D.y);data=X.write(wb,{bookType:"xlsx",type:"array"});ext="xlsx"}
     catch(e2){const c=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';data="\ufeff"+D.aoa.map(r=>r.map(c).join(",")).join("\r\n");ext="csv"}}
   const who=MS?"_"+((S.staff.find(s=>String(s.id)===String(MS))||{}).name||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").replace(/[^A-Za-z0-9]+/g,"-"):"";
