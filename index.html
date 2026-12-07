@@ -2329,10 +2329,10 @@ function printModal(){const s=wsL().find(x=>x.id===wprn.id);if(!s){wprn=null;ret
   ${row("pr_l","pr_ls","Phiếu giao hàng","Người nhận, địa chỉ, tiền thu hộ (COD) để dán lên kiện hàng",f.lab,f.labSize)}
   ${row("pr_k","pr_ks","Danh sách đóng gói","Tên hàng và số lượng, không có giá, để soạn và kiểm hàng",f.pk,f.pkSize)}
   <small id="pr_e" style="color:#dc2626;display:block;margin-top:8px"></small></div>
-  <div class="mfoot"><button onclick="${cl}">Hủy</button><button class="p" onclick="wsPrintGo()">In</button></div></div></div>`}
+  <div class="mfoot"><button onclick="${cl}">Hủy</button><button class="p" onclick="wsPrintGo()">${cvMob()?"Xem trước":"In"}</button></div></div></div>`}
 function wsPrintGo(){if(!wprn)return;const id=wprn.id,g=k=>$("#"+k),sel={inv:g("pr_i").checked,invSize:g("pr_is").value,lab:g("pr_l").checked,labSize:g("pr_ls").value,pk:g("pr_k").checked,pkSize:g("pr_ks").value};
-  if(!sel.inv&&!sel.lab&&!sel.pk){g("pr_e").textContent="Chọn ít nhất một tài liệu để in.";return}
-  wprefSet(sel);wprn=null;view();setTimeout(()=>wsPrintRun(id,sel),80)}
+  if(!sel.inv&&!sel.lab&&!sel.pk){g("pr_e").textContent="Chọn ít nhất một tài liệu.";return}
+  wprefSet(sel);wprn=null;view();setTimeout(()=>cvMob()?cvOpen(id,sel):wsPrintRun(id,sel),80)}
 function wsPackPrint(id,size){const s=wsL().find(x=>x.id===id);if(!s||!can("wsale"))return;const t=S.store,pp=PAP[size]||PAP.A6,zm={A6:1,A5:1.3,A4:1.7}[pp[0]]||1,d=new Date(s.ts),dt=String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear(),tot=s.items.reduce((a,i)=>a+i.q,0),bd="border-bottom:1px solid #999;padding:5px 4px";
   $("#rc").style.width="100%";let g=$("#pgs");if(!g){g=document.createElement("style");g.id="pgs";document.head.appendChild(g)}g.textContent="@page{size:"+pp[0]+";margin:5mm}";
   $("#rc").innerHTML=`<div style="zoom:${zm};font-family:Arial,Helvetica,sans-serif;color:#000;font-size:13px;line-height:1.35"><div style="display:flex;justify-content:space-between;border-bottom:2px solid #000;padding-bottom:6px"><b style="font-size:15px">DANH SÁCH ĐÓNG GÓI</b><span style="text-align:right">${esc(s.code||"")}<br>${dt}</span></div>
@@ -2344,6 +2344,35 @@ function wsPrintRun(id,sel){const q=[];if(sel.inv)q.push(()=>wsPrint(id,sel.invS
   const step=()=>{const f=q.shift();if(!f)return;f();let done=false;const nx=()=>{if(done)return;done=true;if(q.length)setTimeout(step,300)};
     wsWaitImgs().then(()=>{addEventListener("afterprint",nx,{once:true});setTimeout(nx,15000);window.print()})};
   step()}
+/* ---- Điện thoại: xem trước đúng bản in (như hóa đơn mẫu), rồi bấm In hoặc Lưu PDF ---- */
+var cvD=null;const CVW={A4:794,A5:559,A6:397},CVH={A4:1123,A5:794,A6:559};
+function cvMob(){return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(matchMedia("(pointer:coarse)").matches&&innerWidth<1000)}
+function cvCollect(id,sel){const s=wsL().find(x=>x.id===id),cd=String((s&&s.code)||id).replace(/[^\w\-]+/g,"_"),out=[];
+  const cap=(fn,name,file)=>{fn();const rc=$("#rc"),pg=($("#pgs")||{}).textContent||"",m=/size:(A\d)/.exec(pg),mg=/margin:(\d+)mm/.exec(pg),h=rc.innerHTML,z=/zoom:([\d.]+);/.exec(h);
+    out.push({name,file:file+"_"+cd+".pdf",size:m&&CVW[m[1]]?m[1]:"A4",mg:mg?+mg[1]:8,zm:z?+z[1]:1,html:h,plain:h.replace(/zoom:[\d.]+;/,"")})};
+  if(sel.inv)cap(()=>wsPrint(id,sel.invSize,1),"Hóa đơn bán hàng","HoaDon");
+  if(sel.lab)cap(()=>wsLabelPrint(id,sel.labSize,1),"Phiếu giao hàng","PhieuGiao");
+  if(sel.pk)cap(()=>wsPackPrint(id,sel.pkSize),"Danh sách đóng gói","DongGoi");
+  return out}
+function cvOpen(id,sel){const docs=cvCollect(id,sel);if(!docs.length)return;cvD={id,sel,docs,busy:0};cvRender()}
+function cvRender(){let e=$("#cvm");if(!e){e=document.createElement("div");e.id="cvm";document.body.appendChild(e)}
+  const W=Math.max(240,innerWidth-24);
+  e.innerHTML=`<div style="position:fixed;inset:0;z-index:3000;background:#1b1b1b;display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#2a2a2a;color:#fff"><b style="flex:1">Xem trước chứng từ</b><button onclick="cvClose()" style="background:none;border:0;color:#fff;font-size:26px;line-height:1">×</button></div>
+  <div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px">${cvD.docs.map(d=>{const Z=W/CVW[d.size];return `<div style="color:#bbb;font-size:12px;margin:0 auto 4px;width:${W}px">${d.name} · ${d.size}</div><div style="width:${W}px;margin:0 auto 16px;overflow:hidden;box-shadow:0 2px 10px #0008"><div style="zoom:${Z};width:${CVW[d.size]}px;min-height:${CVH[d.size]}px;padding:${Math.round(d.mg*3.7795)}px;box-sizing:border-box;background:#fff;color:#000">${d.html}</div></div>`}).join("")}</div>
+  <div style="display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#2a2a2a"><button onclick="cvClose()" style="flex:1">Đóng</button><button id="cvsv" onclick="cvSave()" style="flex:1">Lưu PDF</button><button class="p" onclick="cvPrint()" style="flex:1">In</button></div></div>`}
+function cvClose(){const e=$("#cvm");if(e)e.remove();cvD=null}
+function cvPrint(){if(!cvD)return;wsPrintRun(cvD.id,cvD.sel)}
+function cvLoadPdf(){return new Promise((res,rej)=>{if(window.html2pdf)return res();const x=document.createElement("script");x.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";x.onload=res;x.onerror=()=>rej(new Error("load"));document.head.appendChild(x)})}
+async function cvSave(){if(!cvD||cvD.busy)return;cvD.busy=1;const b=$("#cvsv");if(b)b.textContent="Đang tạo PDF…";
+  try{await cvLoadPdf();const files=[];
+    for(const d of cvD.docs){const w=Math.round((CVW[d.size]-2*d.mg*3.7795)/d.zm),el=document.createElement("div");el.style.cssText="position:fixed;left:-99999px;top:0;width:"+w+"px;background:#fff;color:#000";el.innerHTML=d.plain;document.body.appendChild(el);
+      try{await Promise.race([Promise.all([...el.querySelectorAll("img")].filter(i=>!i.complete).map(i=>new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))]);
+        const blob=await html2pdf().set({margin:d.mg,image:{type:"jpeg",quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:d.size.toLowerCase(),orientation:"portrait"}}).from(el).outputPdf("blob");
+        files.push(new File([blob],d.file,{type:"application/pdf"}))}finally{el.remove()}}
+    if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,title:files[0].name})}catch(e){if(e.name!=="AbortError")throw e}}
+    else files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)})
+  }catch(e){alert("Chưa tạo được file PDF (lần đầu cần có mạng). Bạn bấm In rồi chọn \"Lưu dưới dạng PDF\" nhé.")}
+  if(cvD)cvD.busy=0;const b2=$("#cvsv");if(b2)b2.textContent="Lưu PDF"}
 function wsRepeat(id){const s=wsL().find(x=>x.id===id);if(!s||!can("wsale"))return;wv={};wx={};if(custOf(s.cid))wcid=s.cid;
   s.items.forEach(i=>{const p=wsP(i.pid);if(!p)return;const pr=wsPr(custOf(wcid),p,i.q).v;wv[p.id]=pr>0?[String(i.q),String(pr),String(Math.round(i.q*pr)),0]:[String(i.q),String(i.price),String(i.amt),1]});
   if(s.vp)wx.vat=s.vp;if(s.dis)wx.dis=s.dis;if(s.ship)wx.ship=s.ship;wsd=null;cdel=false;wtab="ban";view()}
