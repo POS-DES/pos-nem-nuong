@@ -1660,7 +1660,7 @@ function chotKho(){if(kiemRO()){view();return}S.ing.forEach(i=>{const v=kvk[i.id
 function kkNorm(){let ch=false;const set=(o,k,v)=>{if(o[k]!==v){o[k]=v;ch=true}};
   S.ing.forEach(i=>{const L=S.kk.filter(z=>z.iid===i.id).sort((p,q)=>p.ts-q.ts||(p.at||0)-(q.at||0));if(!L.length)return;
     L.forEach((z,x)=>{const p=L[x-1],n=L[x+1];if(p)set(z,"a",p.b+S.imp.filter(m=>m.iid===i.id&&m.ts>p.ts&&m.ts<=z.ts).reduce((t,m)=>t+m.q,0)+(S.wsx||[]).filter(m=>m.iid===i.id&&m.ts>p.ts&&m.ts<=z.ts).reduce((t,m)=>t+m.q,0));if(n&&dk(n.ts)===dk(z.ts))set(z,"b",z.a);set(z,"d",z.a-z.b)});
-    const l=L[L.length-1];set(i,"qty",Math.max(0,l.b+S.imp.filter(m=>m.iid===i.id&&m.ts>l.ts).reduce((t,m)=>t+m.q,0)+(S.wsx||[]).filter(m=>m.iid===i.id&&m.ts>l.ts).reduce((t,m)=>t+m.q,0)))});
+    const l=L[L.length-1];set(i,"qty",(l.b+S.imp.filter(m=>m.iid===i.id&&m.ts>l.ts).reduce((t,m)=>t+m.q,0)+(S.wsx||[]).filter(m=>m.iid===i.id&&m.ts>l.ts).reduce((t,m)=>t+m.q,0)))});
   if(ch)save()}
 const kkWhy=(i,k)=>{const P=S.kk.filter(z=>z.iid===i.id&&z!==k&&(z.ts<k.ts||(z.ts===k.ts&&(z.at||0)<(k.at||0)))).sort((p,q)=>q.ts-p.ts)[0];if(!P)return"";const im=S.imp.filter(m=>m.iid===i.id&&m.ts>P.ts&&m.ts<=k.ts).reduce((t,m)=>t+m.q,0);const sx=(S.wsx||[]).filter(m=>m.iid===i.id&&m.ts>P.ts&&m.ts<=k.ts).reduce((t,m)=>t+m.q,0);return `<br><small class="mu">Tồn đầu ${nf(k.a)} ${esc(i.u)} = lần kiểm ${dmy(dk(P.ts))} đếm ${nf(P.b)}${im?" + nhập "+nf(im):""}${sx<0?" − bán sỉ "+nf(-sx):sx>0?" + hoàn "+nf(sx):""}</small>`};
 function vKiem(){
@@ -2012,8 +2012,17 @@ var wsel=null,wsdc=false,wprn=null,wprefMem=null,dmod=null,dam=0,dpm="Tiền m�
 const wsSort=()=>{wsI().sort((a,b)=>(a.o==null?1e9:a.o)-(b.o==null?1e9:b.o)||a.id-b.id)};
 const wsI=()=>S.wsi||(S.wsi=[]),wsL=()=>S.wsl||(S.wsl=[]),custs=()=>S.cust||(S.cust=[]);
 const wsLk=p=>{const i=p&&p.src!=null?ing(p.src):null;return i&&String(p.u||"").trim().toLowerCase()===String(i.u||"").trim().toLowerCase()?i:null},wsQty=p=>{const i=wsLk(p);return i?(+i.qty||0):(+p.qty||0)};
+/* Đồng bộ phiếu sỉ cũ vào kho quán: phiếu nào chưa trừ kho (bán lúc chưa liên kết) thì trừ bù theo giờ của phiếu; chạy lại nhiều lần không bị trừ trùng. Chưa nhập mà đã bán thì tồn âm. */
+function wsSyncOld(silent){if(!isOwner())return 0;let n=0;const fix=new Set();
+  wsL().forEach(sl=>{if(!sl.code)return;const need={};(sl.items||[]).forEach(it=>{const p=wsP(it.pid),i=p&&wsLk(p);if(!i)return;need[i.id]=(need[i.id]||0)+(sl.cancel?0:it.q*(+it.f||1))});
+    Object.keys(need).forEach(k=>{const iid=+k,i=ing(iid);if(!i)return;const rec=(S.wsx||[]).filter(z=>z.iid===iid&&typeof z.n==="string"&&z.n.endsWith(" "+sl.code)).reduce((t,z)=>t+z.q,0),d=Math.round((-need[iid]-rec)*1000)/1000;if(!d)return;
+      (S.wsx||(S.wsx=[])).push({id:++S.nid,ts:sl.ts,iid,q:d,by:meName(),n:"Đồng bộ phiếu cũ "+sl.code});n++;
+      const L=S.kk.filter(z=>z.iid===iid).sort((x,y)=>x.ts-y.ts||(x.at||0)-(y.at||0));
+      if(L.length){if(L[0].ts>=sl.ts)L[0].a+=d;fix.add(iid)}else i.qty=Math.round(((+i.qty||0)+d)*1000)/1000})});
+  if(n){kkNorm();lg("Kho sỉ","Đồng bộ "+n+" dòng phiếu sỉ cũ vào kho quán");save()}
+  if(!silent)view();return n}
 function wsMove(p,d,why){d=Math.round(d*1000)/1000;if(!d)return;const i=wsLk(p);if(!i){p.qty=Math.round(((+p.qty||0)+d)*1000)/1000;return}
-  (S.wsx||(S.wsx=[])).push({id:++S.nid,ts:Date.now(),iid:i.id,q:d,by:meName(),n:why||""});i.qty=Math.max(0,Math.round(((+i.qty||0)+d)*1000)/1000)}
+  (S.wsx||(S.wsx=[])).push({id:++S.nid,ts:Date.now(),iid:i.id,q:d,by:meName(),n:why||""});i.qty=Math.round(((+i.qty||0)+d)*1000)/1000}
 function wsAdd(p,add,c){const i=wsLk(p);if(!i){p.qty=Math.round(((+p.qty||0)+add)*1000)/1000;return}
   const f=wsF(p);S.imp.push({id:++S.iid,ts:Date.now(),by:meName(),iid:i.id,q:add,cost:Math.round((c>0?c/f:0)*add),ws:1});i.qty=Math.round(((+i.qty||0)+add)*1000)/1000}
 const custOf=id=>custs().find(c=>c.id===id),wsP=id=>wsI().find(p=>p.id===id);
@@ -2083,7 +2092,7 @@ function wsBuild(need){const er=(m,cu)=>{wsShowErr(m,cu);return{err:m}},c=custOf
   const cu=c||{id:0,name:"Khách sỉ",code:"",phone:"",addr:"",ship:""};
   const items=[];let bad="";
   wsI().forEach(p=>{const q=+$("#xs"+p.id).value;if(!(q>0))return;const f=wsF(p),amt=Math.round(+$("#xt"+p.id).value||q*(+$("#xg"+p.id).value||0));
-    if(q*f>wsQty(p)+1e-9&&!bad)bad="Không đủ tồn: "+p.name+" (còn "+wsStk(p).replace(/&[a-z]+;/g,"")+"). Nhập thêm hàng ở tab Kho sỉ.";
+    if(false)bad="Không đủ tồn: "+p.name+" (còn "+wsStk(p).replace(/&[a-z]+;/g,"")+"). Nhập thêm hàng ở tab Kho sỉ.";
     items.push({pid:p.id,code:p.code||"",name:wsLabel(p),su:wsU(p),q,f,u:p.u,base:+p.price||0,cost:+p.cost||0,price:Math.round(amt/q*100)/100,amt})});
   if(!items.length)return{err:""};if(bad)return er(bad);if(items.some(i=>i.q>1e7||i.amt>1e11))return er("Số lượng hoặc số tiền quá lớn, vui lòng kiểm tra lại.");
   const X=wExt(items.reduce((a,i)=>a+i.amt,0)),k=ymd(Date.now()),code="SI"+k.replace(/-/g,"").slice(2)+"-"+String(wsL().filter(s=>ymd(s.ts)===k).length+1).padStart(3,"0");
@@ -2202,7 +2211,7 @@ function wsSetPrice(id,v){if(!isOwner())return;const p=wsP(id);if(!p)return;v=Ma
 function wStock(){const P=wsI(),miss=S.ing.filter(i=>!P.some(p=>p.src===i.id)).length,q=wsq.trim().toLowerCase();
   return `${!P.length&&isOwner()?`<div class="card" style="margin-bottom:12px"><b>Chưa có sản phẩm sỉ</b><p class="mu" style="margin:6px 0 12px">Lấy danh sách từ nguyên liệu trong Kho của quán. Tồn kho sỉ sẽ đồng bộ với Kho của cơ sở đang xem.</p><button class="p" onclick="wsImport()" ${S.ing.length?"":"disabled"}>Lấy từ kho quán${S.ing.length?" ("+S.ing.length+" nguyên liệu)":""}</button></div>`:""}
   <small class="mu" style="display:block;margin-bottom:8px">Tồn kho của cơ sở: <b>${esc(S.store.name)}</b> · đồng bộ với Kho${isOwner()?"":" · chỉ xem"}</small>
-  <div class="bar"><input type="search" placeholder="Tìm sản phẩm" value="${esc(wsq)}" oninput="wsq=this.value;$('#wl').innerHTML=wRows()" style="flex:1;min-width:160px">${miss&&P.length&&isOwner()?`<button onclick="wsImport()">Lấy thêm ${miss} từ kho quán</button>`:""}${!isOwner()?"":wsel?`<button onclick="wsSelAll()">Chọn tất cả</button><button onclick="wsel={};wsdc=false;wsSelUpd()">Bỏ chọn</button><button id="ws_del" style="color:#dc2626" onclick="wsDelSel()" ${Object.keys(wsel).length?"":"disabled"}>${wsDelLbl()}</button><button class="p" onclick="wsel=null;wsdc=false;view()">Xong</button>`:`${P.length>1?`<button onclick="wsel={};wsdc=false;view()">Chọn</button>`:""}<button onclick="pmod={id:0};pdel=false;perr='';view();$('#p_n').focus()">+ Thêm</button><button class="p" onclick="wsin=true;wiv={};view()" ${P.length?"":"disabled"}>Nhập kho sỉ</button>`}</div>
+  <div class="bar"><input type="search" placeholder="Tìm sản phẩm" value="${esc(wsq)}" oninput="wsq=this.value;$('#wl').innerHTML=wRows()" style="flex:1;min-width:160px">${miss&&P.length&&isOwner()?`<button onclick="wsImport()">Lấy thêm ${miss} từ kho quán</button>`:""}${isOwner()&&P.some(p=>wsLk(p))?`<button onclick="wsSyncOld()" title="Trừ kho quán theo các phiếu sỉ đã bán trước đây">Đồng bộ phiếu cũ</button>`:""}${!isOwner()?"":wsel?`<button onclick="wsSelAll()">Chọn tất cả</button><button onclick="wsel={};wsdc=false;wsSelUpd()">Bỏ chọn</button><button id="ws_del" style="color:#dc2626" onclick="wsDelSel()" ${Object.keys(wsel).length?"":"disabled"}>${wsDelLbl()}</button><button class="p" onclick="wsel=null;wsdc=false;view()">Xong</button>`:`${P.length>1?`<button onclick="wsel={};wsdc=false;view()">Chọn</button>`:""}<button onclick="pmod={id:0};pdel=false;perr='';view();$('#p_n').focus()">+ Thêm</button><button class="p" onclick="wsin=true;wiv={};view()" ${P.length?"":"disabled"}>Nhập kho sỉ</button>`}</div>
   ${isOwner()&&!wsel&&P.length>1&&!q?`<small class="mu" style="display:block;margin:-4px 0 8px">Giữ và kéo một dòng để đổi thứ tự (áp dụng cả khi bán).</small>`:""}
   <div class="card scroll" style="padding:0"><table><tr>${wsel?"<th></th>":""}<th>Sản phẩm</th><th style="text-align:right">Giá sỉ chung</th><th style="text-align:right">Tồn kho sỉ</th></tr><tbody id="wl">${wRows()}</tbody></table></div>`}
 function wRows(){const q=wsq.trim().toLowerCase(),L=wsI().filter(p=>!q||p.name.toLowerCase().includes(q)),sl=!!wsel&&isOwner(),dr=!sl&&!q&&isOwner(),ow=isOwner();
@@ -2238,7 +2247,7 @@ function saveProd(){if(!isOwner())return;const g=k=>$("#"+k).value.trim(),n=g("p
   if(p&&wsLk(p)&&!li)p.qty=wsQty(p);
   if(p){if(p.u!==u||(p.pu||"")!==pu||+p.f!==f||(p.wt||"")!==wt)delete p.raw;Object.assign(p,{code:g("p_k"),name:n,u,pu,f,wt,price:pr,cost:cs,tiers,src:li?li.id:null})}else{p={id:++S.nid,code:g("p_k"),name:n,u,pu,f,wt,price:pr,cost:cs,tiers,qty:0,src:li?li.id:null};wsI().push(p)}
   if(q!==""&&!li){const nq=Math.round(+q*wsF(p)*1000)/1000;if(Math.abs(nq-(+p.qty||0))>1e-9){lg("Kho sỉ","Chỉnh tồn "+n+": "+nf(p.qty||0)+" → "+nf(nq)+" "+u);p.qty=nq}}
-  lg("Kho sỉ",(pmod.id?"Sửa ":"Thêm ")+"sản phẩm "+n);pmod=null;pdel=false;perr="";save();view()}
+  lg("Kho sỉ",(pmod.id?"Sửa ":"Thêm ")+"sản phẩm "+n);if(li)wsSyncOld(true);pmod=null;pdel=false;perr="";save();view()}
 function delProd(id){if(!isOwner())return;if(!pdel){pdel=true;const b=$("#p_d");b.innerHTML=trashI+"<span>Bấm lần nữa để xóa</span>";b.style.borderColor="#dc2626";return}
   const p=wsP(id);S.wsi=wsI().filter(x=>x.id!==id);custs().forEach(c=>{if(c.ws)delete c.ws[id]});delete wv[id];if(p)lg("Kho sỉ","Xóa sản phẩm "+p.name);pmod=null;pdel=false;save();view()}
 function wiOk(){const b=$("#wi_ok");if(b)b.disabled=!Object.values(wiv).some(v=>+v>0)}
@@ -2294,7 +2303,7 @@ function wseSave(){const s=wsL().find(x=>x.id===(wse&&wse.id));if(!s||s.cancel||
   if(wse.L.some(l=>!(l.q>0)))return er("Số lượng mỗi mặt hàng phải lớn hơn 0 (muốn bỏ hàng thì bấm Xóa).");
   if(wse.L.some(l=>l.q>1e7)||x.amts.some(a=>a>1e11))return er("Số lượng hoặc số tiền quá lớn, vui lòng kiểm tra lại.");
   const dl={};s.items.forEach(i=>{dl[i.pid]=(dl[i.pid]||0)-i.q*(+i.f||1)});wse.L.forEach(l=>{dl[l.pid]=(dl[l.pid]||0)+l.q*l.f});
-  for(const pid in dl){const d=Math.round(dl[pid]*1000)/1000,p=wsP(+pid);if(p&&d>0&&d>wsQty(p)+1e-9)return er("Không đủ tồn: "+p.name+" (cần thêm "+nf(d/wsF(p))+" "+wsU(p)+", còn "+wsStk(p).replace(/&[a-z]+;/g,"")+").")}
+  for(const pid in dl){const d=Math.round(dl[pid]*1000)/1000,p=wsP(+pid);if(false)return er("Không đủ tồn: "+p.name+" (cần thêm "+nf(d/wsF(p))+" "+wsU(p)+", còn "+wsStk(p).replace(/&[a-z]+;/g,"")+").")}
   if(x.total<paid)return er("Tổng mới ("+fmt(x.total)+") nhỏ hơn số tiền đã thu ("+fmt(paid)+"). Hãy sửa lại cho khớp.");
   const old=s.total,oldN=s.items.length;
   if(!Array.isArray(s.pays)&&s.paid)s.pays=[{ts:s.paid.ts,method:s.paid.method,amt:old,by:s.paid.by||"",note:""}];
