@@ -2355,36 +2355,48 @@ function cvCollect(id,sel){const s=wsL().find(x=>x.id===id),cd=String((s&&s.code
   if(sel.pk)cap(()=>wsPackPrint(id,sel.pkSize),"Danh sách đóng gói","DongGoi");
   return out}
 function cvDoc(d){const mg=Math.round(d.mg*3.7795),av=CVW[d.size]-2*mg,wc=Math.round(av/d.zm);
-  return `<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}html,body{margin:0;background:#fff;color:#000}body{width:${CVW[d.size]}px;min-height:${CVH[d.size]}px;padding:${mg}px;font-family:Arial,Helvetica,sans-serif}#h{width:${av}px;overflow:hidden}#c{width:${wc}px;transform:scale(${d.zm});transform-origin:0 0}</style></head><body><div id="h"><div id="c">${d.plain}</div></div></body></html>`}
-function cvOpen(id,sel){const docs=cvCollect(id,sel);if(!docs.length)return;cvD={id,sel,docs,busy:0,ready:0,prepP:null};cvRender()}
+  return `<!doctype html><html><head><meta charset="utf-8"><style>*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}html,body{margin:0;background:#fff;color:#000}body{width:${CVW[d.size]}px;min-height:${CVH[d.size]}px;padding:${mg}px;font-family:Arial,Helvetica,sans-serif}#h{width:${av}px;overflow:hidden}#c{width:${wc}px;transform:scale(${d.zm});transform-origin:0 0}</style></head><body><div id="h"><div id="c">${d.plain}</div></div></body></html>`}
+function cvOpen(id,sel){const docs=cvCollect(id,sel);if(!docs.length)return;cvD={id,sel,docs,busy:0,ready:0,prepP:null,pdf:null};cvRender()}
+/* Xem trước = ảnh chụp đúng bản in (rõ nét, có đủ viền), không còn là khung thu nhỏ nên không bị mất viền / vỡ chữ trên iPhone */
 function cvRender(){let e=$("#cvm");if(!e){e=document.createElement("div");e.id="cvm";document.body.appendChild(e)}
-  const W=Math.max(240,innerWidth-24);
+  const W=Math.min(Math.max(240,innerWidth-24),760);
   e.innerHTML=`<div style="position:fixed;inset:0;z-index:3000;background:#1b1b1b;display:flex;flex-direction:column"><div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#2a2a2a;color:#fff"><b style="flex:1">Xem trước chứng từ</b><button onclick="cvClose()" style="background:none;border:0;color:#fff;font-size:26px;line-height:1">×</button></div>
-  <div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px">${cvD.docs.map((d,k)=>`<div style="color:#bbb;font-size:12px;margin:0 auto 4px;width:${W}px">${d.name} · ${d.size}</div><div style="width:${W}px;height:${Math.round(W*CVH[d.size]/CVW[d.size])}px;margin:0 auto 16px;overflow:hidden;background:#fff;box-shadow:0 2px 10px #0008"><iframe id="cvf${k}" style="border:0;display:block;width:${CVW[d.size]}px;height:${CVH[d.size]}px;transform-origin:0 0;transform:scale(${W/CVW[d.size]})"></iframe></div>`).join("")}</div>
-  <div style="display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#2a2a2a"><button class="p" id="cvsi" onclick="cvSaveImg()" style="flex:1.2">Lưu ảnh</button><button id="cvsp" onclick="cvSavePdf()" style="flex:1">Lưu PDF</button><button onclick="cvPrint()" style="flex:1">In</button></div></div>`;
-  let n=0;cvD.docs.forEach((d,k)=>{const f=$("#cvf"+k);f.onload=()=>{cvFit(k);const doc=f.contentDocument,im=[...doc.images].filter(i=>!i.complete);Promise.race([Promise.all(im.map(i=>new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))]).then(()=>{cvFit(k);if(++n===cvD.docs.length)cvPrep()})};f.srcdoc=cvDoc(d)})}
+  <div style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px">${cvD.docs.map((d,k)=>`<div style="color:#bbb;font-size:12px;margin:0 auto 4px;width:${W}px">${d.name} · ${d.size}</div><div id="cvp${k}" style="width:${W}px;min-height:${Math.round(W*CVH[d.size]/CVW[d.size])}px;margin:0 auto 16px;background:#fff;box-shadow:0 2px 10px #0008;display:flex;align-items:center;justify-content:center;color:#666;font-size:13px">Đang tạo bản xem trước…</div>`).join("")}</div>
+  <div style="display:flex;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#2a2a2a"><button class="p" id="cvsi" onclick="cvSaveImg()" style="flex:1.2">Lưu ảnh</button><button id="cvsp" onclick="cvSavePdf()" style="flex:1">Lưu PDF</button><button onclick="cvPrint()" style="flex:1">In</button></div>
+  <div style="position:absolute;left:-12000px;top:0;width:${CVW.A4}px;height:10px;overflow:hidden;pointer-events:none">${cvD.docs.map((d,k)=>`<iframe id="cvf${k}" style="border:0;display:block;width:${CVW[d.size]}px;height:${CVH[d.size]}px"></iframe>`).join("")}</div></div>`;
+  let n=0;cvD.docs.forEach((d,k)=>{const f=$("#cvf"+k);f.onload=()=>{cvFit(k);const doc=f.contentDocument,im=[...doc.images].filter(i=>!i.complete);Promise.race([Promise.all(im.map(i=>new Promise(r=>{i.onload=i.onerror=r}))),new Promise(r=>setTimeout(r,4000))]).then(()=>{cvFit(k);if(++n===cvD.docs.length){const p=cvPrep();if(p)p.catch(()=>{cvD&&cvD.docs.forEach((x,j)=>{const q=$("#cvp"+j);if(q&&!x.png)q.textContent="Chưa tạo được bản xem trước (lần đầu cần có mạng). Bạn vẫn có thể bấm In."})})}})};f.srcdoc=cvDoc(d)})}
 function cvFit(k){if(!cvD)return;const f=$("#cvf"+k),d=cvD.docs[k],doc=f&&f.contentDocument;if(!doc)return;const c=doc.getElementById("c"),h=doc.getElementById("h");h.style.height=Math.ceil(c.offsetHeight*d.zm)+"px";
-  const H=Math.max(CVH[d.size],doc.documentElement.scrollHeight),Z=f.parentNode.clientWidth/CVW[d.size];d.H=H;f.style.height=H+"px";f.style.transform="scale("+Z+")";f.parentNode.style.height=Math.round(H*Z)+"px"}
+  const H=Math.max(CVH[d.size],doc.documentElement.scrollHeight);d.H=H;f.style.height=H+"px"}
 function cvClose(){const e=$("#cvm");if(e)e.remove();cvD=null}
-function cvPrint(){if(!cvD)return;wsPrintRun(cvD.id,cvD.sel)}
+/* In trên điện thoại: mở file PDF (như trình xem PDF) để bấm in; nếu bị chặn thì in thẳng bằng AirPrint */
+function cvPrint(){if(!cvD)return;if(cvD.pdf){const w=window.open(URL.createObjectURL(cvD.pdf),"_blank");if(w)return}wsPrintRun(cvD.id,cvD.sel)}
 function cvLoad(u,g){return new Promise((res,rej)=>{if(window[g])return res();const x=document.createElement("script");x.src=u;x.onload=res;x.onerror=()=>rej(new Error("load"));document.head.appendChild(x)})}
-const CV_H2C="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",CV_PDF="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-/* chụp sẵn ảnh ngay khi mở xem trước để bấm Lưu là chia sẻ liền */
+const CV_H2C="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",CV_JSPDF="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";
+/* chụp sẵn ảnh + dựng sẵn PDF ngay khi mở xem trước để bấm Lưu / In là chạy liền */
 function cvPrep(){if(!cvD)return null;if(cvD.prepP)return cvD.prepP;const D=cvD;
   D.prepP=(async()=>{await cvLoad(CV_H2C,"html2canvas");for(let k=0;k<D.docs.length;k++){const d=D.docs[k],f=$("#cvf"+k);if(!f)throw new Error("closed");
-      d.canvas=await html2canvas(f.contentDocument.body,{scale:2,useCORS:true,backgroundColor:"#ffffff",width:CVW[d.size],height:d.H,windowWidth:CVW[d.size],windowHeight:d.H});
-      d.png=await new Promise(r=>d.canvas.toBlob(r,"image/png"))}
-    D.ready=1})();D.prepP.catch(()=>{D.prepP=null});return D.prepP}
-async function cvShare(files){if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return}catch(e){if(e.name==="AbortError")return}}
-  files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)})}
+      d.canvas=await html2canvas(f.contentDocument.body,{scale:d.size==="A4"?2.5:3,useCORS:true,backgroundColor:"#ffffff",width:CVW[d.size],height:d.H,windowWidth:CVW[d.size],windowHeight:d.H});
+      d.png=await new Promise(r=>d.canvas.toBlob(r,"image/png"));
+      const p=$("#cvp"+k);if(p){p.style.display="block";p.style.minHeight="0";p.innerHTML=`<img alt="" src="${URL.createObjectURL(d.png)}" style="display:block;width:100%;height:auto">`}}
+    D.ready=1;try{await cvLoad(CV_JSPDF,"jspdf");D.pdf=cvBuildPdf(D)}catch(e){D.pdf=null}})();
+  D.prepP.catch(()=>{D.prepP=null});return D.prepP}
+/* Dựng 1 file PDF thật: mỗi chứng từ đúng khổ giấy đã chọn, đơn dài tự sang trang */
+function cvBuildPdf(D){const J=window.jspdf.jsPDF,MM={A4:[210,297],A5:[148,210],A6:[105,148]};let pdf=null;
+  D.docs.forEach(d=>{const w=MM[d.size][0],h=MM[d.size][1],c=d.canvas,ph=Math.floor(c.width*h/w),n=Math.max(1,Math.ceil(c.height/ph));
+    for(let i=0;i<n;i++){const sh=Math.min(ph,c.height-i*ph),t=document.createElement("canvas");t.width=c.width;t.height=ph;const x=t.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,t.width,t.height);x.drawImage(c,0,i*ph,c.width,sh,0,0,c.width,sh);
+      if(!pdf)pdf=new J({unit:"mm",format:[w,h],orientation:"p",compress:true});else pdf.addPage([w,h],"p");
+      pdf.addImage(t.toDataURL("image/jpeg",.95),"JPEG",0,0,w,h)}});
+  return pdf.output("blob")}
+function cvPdfName(){const D=cvD,s=wsL().find(x=>x.id===D.id),cd=String((s&&s.code)||D.id).replace(/[^\w\-]+/g,"_");return D.docs.length>1?"ChungTu_"+cd:D.docs[0].base}
+async function cvShare(files,view){if(navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files});return}catch(e){if(e.name==="AbortError")return}}
+  files.forEach(f=>{const u=URL.createObjectURL(f);if(view&&window.open(u,"_blank"))return;const a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)})}
 async function cvSaveImg(){if(!cvD||cvD.busy)return;cvD.busy=1;const b=$("#cvsi");if(b)b.textContent="Đang tạo ảnh…";
   try{await cvPrep();if(!cvD)return;await cvShare(cvD.docs.map(d=>new File([d.png],d.base+".png",{type:"image/png"})))}
   catch(e){alert("Chưa tạo được ảnh (lần đầu cần có mạng). Bạn thử lại hoặc dùng nút In.")}
   if(cvD)cvD.busy=0;const b2=$("#cvsi");if(b2)b2.textContent="Lưu ảnh"}
 async function cvSavePdf(){if(!cvD||cvD.busy)return;cvD.busy=1;const b=$("#cvsp");if(b)b.textContent="Đang tạo…";
-  try{await cvLoad(CV_PDF,"html2pdf");await cvPrep();if(!cvD)return;const files=[];
-    for(const d of cvD.docs){const blob=await html2pdf().set({margin:0,image:{type:"jpeg",quality:.95},jsPDF:{unit:"mm",format:d.size.toLowerCase(),orientation:"portrait"}}).from(d.canvas,"canvas").outputPdf("blob");files.push(new File([blob],d.base+".pdf",{type:"application/pdf"}))}
-    await cvShare(files)}
+  try{await cvPrep();if(!cvD)return;if(!cvD.pdf){await cvLoad(CV_JSPDF,"jspdf");cvD.pdf=cvBuildPdf(cvD)}
+    await cvShare([new File([cvD.pdf],cvPdfName()+".pdf",{type:"application/pdf"})],1)}
   catch(e){alert("Chưa tạo được file PDF (lần đầu cần có mạng). Bạn bấm In rồi chọn \"Lưu dưới dạng PDF\" nhé.")}
   if(cvD)cvD.busy=0;const b2=$("#cvsp");if(b2)b2.textContent="Lưu PDF"}
 function wsRepeat(id){const s=wsL().find(x=>x.id===id);if(!s||!can("wsale"))return;wv={};wx={};if(custOf(s.cid))wcid=s.cid;
