@@ -1611,11 +1611,11 @@ const kkDay=i=>S.kk.filter(z=>z.iid===i.id&&dk(z.ts)===kd).sort((p,q)=>q.ts-p.ts
 const kCut=i=>{const d0=new Date(kd+"T00:00").getTime(),f=S.imp.filter(z=>z.iid===i.id&&dk(z.ts)===kd&&kvx[z.id]).map(z=>z.ts);if(f.length){const m=Math.min(...f);return{e:m,ts:m-1}}return{e:d0+DAY,ts:dk(Date.now())===kd?Date.now():d0+DAY-6e4}};
 function kTogX(iid,id,on){const L=S.imp.filter(z=>z.iid===iid&&dk(z.ts)===kd),t=(L.find(z=>z.id===id)||{}).ts;L.forEach(z=>{if(on&&z.ts>=t)kvx[z.id]=true;if(!on&&z.ts<=t)delete kvx[z.id]})}
 /* Giá vốn nhập trước xuất trước (FIFO): dựng lại các lô hàng theo thời gian */
-function fifoCalc(i,a,b,D){D=D||S;const ev=[];(D.imp||[]).forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:0,q:z.q,c:z.q>0?z.cost/z.q:0})});(D.kk||[]).forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:1,d:z.d})});ev.sort((x,y)=>x.t-y.t||x.k-y.k);
- const lots=[],used=[];let last=pc(i)||0,v=0;
+function fifoCalc(i,a,b,D){D=D||S;const ev=[];(D.imp||[]).forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:0,q:z.q,c:z.q>0?z.cost/z.q:0,ws:z.ws})});(D.kk||[]).forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:1,d:z.d})});(D.wsx||[]).forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:0.5,w:z.q})});ev.sort((x,y)=>x.t-y.t||x.k-y.k);
+ const lots=[],wl=[],used=[];let last=pc(i)||0,v=0;const takeW=q=>{while(q>1e-9&&wl.length){const l=wl[0],t=Math.min(q,l.q);l.q-=t;q-=t;if(l.q<=1e-9)wl.shift()}return q};
  const take=(q,r)=>{while(q>1e-9){const l=lots[0];if(!l){if(r){used.push({q,c:last});v+=q*last}break}const t=Math.min(q,l.q);if(r){used.push({q:t,c:l.c});v+=t*l.c}l.q-=t;q-=t;if(l.q<=1e-9)lots.shift()}};
- for(const e of ev){if(e.t>=b)break;if(e.k===0){const c=e.c>0?e.c:last;if(c>0)last=c;lots.push({q:e.q,c})}else if(e.d>0)take(e.d,e.t>=a);else if(e.d<0){lots.push({q:-e.d,c:last})}}
- const m=[];used.forEach(u=>{const p=m[m.length-1];if(p&&Math.abs(p.c-u.c)<1e-9)p.q+=u.q;else m.push({...u})});return{lots,used:m,v}}
+ for(const e of ev){if(e.t>=b)break;if(e.k===0.5){if(e.w<0){const r=takeW(-e.w);if(r>1e-9)take(r,false)}else if(e.w>0)wl.push({q:e.w,c:last});continue}if(e.k===0){if(e.ws){wl.push({q:e.q,c:e.c>0?e.c:last});continue}const c=e.c>0?e.c:last;if(c>0)last=c;lots.push({q:e.q,c})}else if(e.d>0)take(e.d,e.t>=a);else if(e.d<0){lots.push({q:-e.d,c:last})}}
+ const m=[];used.forEach(u=>{const p=m[m.length-1];if(p&&Math.abs(p.c-u.c)<1e-9)p.q+=u.q;else m.push({...u})});return{lots,used:m,v,wq:wl.reduce((t,l)=>t+l.q,0)}}
 function fifoFit(lots,q,i){const L=lots.map(l=>({...l}));let t=L.reduce((s,l)=>s+l.q,0);while(t>q+1e-9&&L.length){const x=Math.min(L[0].q,t-q);L[0].q-=x;t-=x;if(L[0].q<=1e-9)L.shift()}if(q>t+1e-9)L.push({q:q-t,c:pc(i)||0});return L}
 const lotTxt=(i,L)=>L.filter(l=>l.q>1e-9).map(l=>pk(i)?`${nf(l.q/i.f)} ${i.pu} × ${fmt(l.c*i.f)}`:`${nf(l.q)} ${i.u} × ${fmt(l.c)}`);
 const lotLine=i=>{const L=fifoFit(fifoCalc(i,0,9e15).lots,i.qty,i).filter(l=>l.q>1e-9);return new Set(L.map(l=>Math.round(l.c*100))).size>1?`<br><small class="mu">${esc(lotTxt(i,L).join(" · "))}</small>`:""};
@@ -1722,10 +1722,10 @@ function saveIng(){if(!isOwner())return;const g=k=>$("#"+k).value.trim(),n=g("in
 const WN_DAYS=60,WN_MIN=3,WN_TOL=3,WN_BAD=10,wnP=(x,d)=>(+x).toLocaleString("vi-VN",{maximumFractionDigits:d==null?1:d});
 function rvSum(rev,p,d){let t=0,x=new Date(p+"T00:00").getTime()+DAY;const e=new Date(d+"T00:00").getTime();for(;x<=e;x+=DAY)t+=rev[dk(x)]||0;return t}
 /* Giá trị tiêu hao của một nguyên liệu theo từng ngày kiểm kho (lô nhập trước dùng trước, giống báo cáo) */
-function ingDayHao(i){const ev=[];S.imp.forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:0,q:z.q,c:z.q>0?z.cost/z.q:0})});S.kk.forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:1,d:z.d})});ev.sort((x,y)=>x.t-y.t||x.k-y.k);
-  const lots=[],M={};let last=pc(i)||0;
-  const take=(q,day)=>{let v=0;while(q>1e-9){const l=lots[0];if(!l){v+=q*last;break}const t=Math.min(q,l.q);v+=t*l.c;l.q-=t;q-=t;if(l.q<=1e-9)lots.shift()}M[day]=(M[day]||0)+v};
-  for(const e of ev){if(e.k===0){const c=e.c>0?e.c:last;if(c>0)last=c;lots.push({q:e.q,c})}else{const day=dk(e.t);if(!(day in M))M[day]=0;if(e.d>0)take(e.d,day);else if(e.d<0)lots.push({q:-e.d,c:last})}}
+function ingDayHao(i){const ev=[];S.imp.forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:0,q:z.q,c:z.q>0?z.cost/z.q:0,ws:z.ws})});S.kk.forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:1,d:z.d})});(S.wsx||[]).forEach(z=>{if(z.iid===i.id)ev.push({t:z.ts,k:0.5,w:z.q})});ev.sort((x,y)=>x.t-y.t||x.k-y.k);
+  const lots=[],wl=[],M={};let last=pc(i)||0;const takeW=q=>{while(q>1e-9&&wl.length){const l=wl[0],t=Math.min(q,l.q);l.q-=t;q-=t;if(l.q<=1e-9)wl.shift()}return q};
+  const take=(q,day)=>{let v=0;while(q>1e-9){const l=lots[0];if(!l){v+=q*last;break}const t=Math.min(q,l.q);v+=t*l.c;l.q-=t;q-=t;if(l.q<=1e-9)lots.shift()}if(day!=null)M[day]=(M[day]||0)+v};
+  for(const e of ev){if(e.k===0.5){if(e.w<0){const r=takeW(-e.w);if(r>1e-9)take(r,null)}else if(e.w>0)wl.push({q:e.w,c:last});continue}if(e.k===0){if(e.ws){wl.push({q:e.q,c:e.c>0?e.c:last});continue}const c=e.c>0?e.c:last;if(c>0)last=c;lots.push({q:e.q,c})}else{const day=dk(e.t);if(!(day in M))M[day]=0;if(e.d>0)take(e.d,day);else if(e.d<0)lots.push({q:-e.d,c:last})}}
   return M}
 /* Mức trung bình (tiêu hao / doanh thu) của từng nguyên liệu và của cả quán, trong WN_DAYS ngày trước kỳ đang xem */
 function wnBase(a){const lim=dk(a),from=dk(a-WN_DAYS*DAY),rev={};S.sales.forEach(x=>{if(!x.cancel){const k=dk(x.ts);rev[k]=(rev[k]||0)+x.total}});
@@ -1756,10 +1756,10 @@ function vStock(){
   if(kp==="nhap")pn=impModal();
   if(imE)pn+=impEditModal();
   if(kt==="ton")body=`<div class="card"><div class="bar" style="margin:0 0 8px"><b>Nguyên liệu</b>${kAd?`<button style="margin-left:auto" onclick="kp='add';ke=null;view();$('#in_n').focus()">+ Thêm</button>`:""}</div><div class="scroll"><table><tr><th>Nguyên liệu</th><th>Quy cách</th>${kCo?`<th style="text-align:right">Giá nhập</th>`:""}<th style="text-align:right">Còn</th></tr>${S.ing.map(i=>`<tr data-id="${i.id}"${kAd?` data-ed style="cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none" onpointerdown="rowDrag(event)" onclick="if(Date.now()-DG<400)return;ke=${i.id};ingDel=null;kp='edit';view();$('#in_n').focus()"`:""}><td><b>${esc(i.name)}</b>${lowI(i)?' <span class="pill">Sắp hết</span>':""}<br><small class="mu">${esc(i.note||"")}</small></td><td>${pk(i)?nf(i.f)+" "+esc(i.u)+"/"+esc(i.pu):esc(i.u)}</td>${kCo?`<td style="text-align:right">${fmt(i.price)}/${esc(i.pu||i.u)}</td>`:""}<td style="text-align:right" class="${lowI(i)?"low":""}"><b>${nf(i.qty)} ${esc(i.u)}</b>${pk(i)?`<br><small>${nf(i.qty/i.f)} ${esc(i.pu)}</small>`:""}${kCo?lotLine(i):""}</td></tr>`).join("")||`<tr><td colspan="5" class="mu">Chưa có nguyên liệu.${kAd?" Bấm Thêm để tạo.":""}</td></tr>`}</table></div></div>`;
-  else if(kt==="nhap"){const[a,b]=kRg(),G={};S.imp.filter(x=>x.ts>=a&&x.ts<b).slice().reverse().forEach(x=>(G[dk(x.ts)]=G[dk(x.ts)]||[]).push(x));
+  else if(kt==="nhap"){const[a,b]=kRg(),G={};S.imp.filter(x=>!x.ws&&x.ts>=a&&x.ts<b).slice().reverse().forEach(x=>(G[dk(x.ts)]=G[dk(x.ts)]||[]).push(x));
     body=chips+(Object.keys(G).map(d=>{const g=G[d],ce=can("stockEdit")&&kCo,np=kCo?"":" np";return `<div class="card" style="padding:0;overflow:hidden;margin-bottom:12px"><div class="row" style="padding:12px 16px;margin:0;border-radius:0;border-bottom:0;background:var(--hov)"><b style="flex:1">${new Date(d+"T00:00").toLocaleDateString("vi-VN",{weekday:"short",day:"2-digit",month:"2-digit"})} <span class="mu" style="font-weight:400">· ${g.length} dòng</span></b>${kCo?`<b>${fmt(g.reduce((t,x)=>t+x.cost,0))}</b>`:""}</div><div class="impr imph${np}"><div>Nguyên liệu</div><div>Số lượng nhập</div>${kCo?`<div>Đơn giá</div><div>Thành tiền</div>`:""}<span></span></div>${g.map(x=>{const i=ing(x.iid)||{u:"",name:"?"};return `<div class="impr${np}"><div class="in"><b>${esc(i.name)}</b><small class="mu">${tm(x.ts)} · ${esc(x.by)}${x.edit?" · đã sửa":""}</small></div><div class="iq">${nf(x.q)} <span>${esc(i.u)}</span>${pk(i)?`<br><small class="mu" style="font-weight:400">${nf(x.q/i.f)} ${esc(i.pu||"")}</small>`:""}</div>${kCo?`<div class="ig">${x.q?(i.f>1?fmt(x.cost/x.q*i.f)+"/"+esc(i.pu||i.u):fmt(x.cost/x.q)+"/"+esc(i.u)):""}</div><div class="it">${fmt(x.cost)}</div>`:""}${ce?`<button class="gi" aria-label="Sửa phiếu nhập" title="Sửa phiếu nhập" onclick="editImp(${x.id})"><span class="ic">${pnI}</span></button>`:"<span></span>"}</div>`}).join("")}</div>`}).join("")||`<p class="mu">Chưa có phiếu nhập trong khoảng này.</p>`)}
   else if(kt==="bc"){const[a,b]=kRg(),ss=S.sales.filter(s=>!s.cancel&&s.ts>=a&&s.ts<b),IM=S.imp.reduce((m,z)=>((m[z.iid]=m[z.iid]||[]).push(z),m),{}),KM=S.kk.reduce((m,z)=>((m[z.iid]=m[z.iid]||[]).push(z),m),{}),fl=(i,x,y)=>{const im=(IM[i.id]||[]).filter(z=>z.ts>=x&&z.ts<y),kk=(KM[i.id]||[]).filter(z=>z.ts>=x&&z.ts<y);return[im.reduce((t,z)=>t+z.q,0),kk.reduce((t,z)=>t+z.d,0),kk.length>0,(S.wsx||[]).filter(z=>z.iid===i.id&&z.ts>=x&&z.ts<y).reduce((t,z)=>t+z.q,0)]};
-    const R=S.ing.map(i=>{const[n1,h1,k1,w1]=fl(i,a,b),[n2,h2,,w2]=fl(i,b,9e15),cu=i.qty-n2-w2+h2;const F=fifoCalc(i,a,b),SL=fifoFit(F.lots,cu,i);return{i,n:n1,w:w1,h:h1,k:k1,cu,du:cu-n1-w1+h1,hv:F.v,us:F.used,sv:SL.reduce((t,l)=>t+l.q*l.c,0)}}),chot=S.kk.some(z=>z.ts>=a&&z.ts<b),hao=R.reduce((t,r)=>t+r.hv,0),dt=sum(ss),C=(t,v,s)=>`<div class="card"><span>${t}</span><b>${v}</b>${s?`<small class="mu">${s}</small>`:""}</div>`;
+    const R=S.ing.map(i=>{const[n1,h1,k1,w1]=fl(i,a,b),[n2,h2,,w2]=fl(i,b,9e15),cu=i.qty-n2-w2+h2;const F=fifoCalc(i,a,b),SL=fifoFit(F.lots,Math.max(0,cu-F.wq),i);return{i,n:n1,w:w1,h:h1,k:k1,cu,du:cu-n1-w1+h1,hv:F.v,us:F.used,sv:SL.reduce((t,l)=>t+l.q*l.c,0)}}),chot=S.kk.some(z=>z.ts>=a&&z.ts<b),hao=R.reduce((t,r)=>t+r.hv,0),dt=sum(ss),C=(t,v,s)=>`<div class="card"><span>${t}</span><b>${v}</b>${s?`<small class="mu">${s}</small>`:""}</div>`;
     const W=wnBase(a),ka=dk(a),kb=dk(b-1),curI0=r=>{const ds=Object.keys(W.Mi[r.i.id]).sort(),ins=ds.filter(d=>d>=ka&&d<=kb);if(!ins.length||!(r.hv>0))return null;const pv=ds.filter(d=>d<ka).pop(),rv=rvSum(W.rev,pv||dk(a-DAY),ins[ins.length-1]);return rv>0?{c:r.hv/rv,rv}:null},
     curM=new Map(),curI=r=>{if(!curM.has(r))curM.set(r,curI0(r));return curM.get(r)},
     gT=chot&&dt>0&&W.T?wnTag(hao/dt,W.T.avg):null,
@@ -1768,7 +1768,7 @@ function vStock(){
     AL=(()=>{if(!kCo||!chot||!(dt>0))return"";const L=R.map(r=>{const x=curI(r),bs=W.B[r.i.id];if(!x||!bs)return null;const g=wnTag(x.c,bs.avg);return g.bad?{r,x,bs,g}:null}).filter(Boolean).sort((p,q)=>q.g.df-p.g.df).slice(0,6);
       if(!L.length&&!(gT&&gT.bad))return gT||R.some(r=>W.B[r.i.id])?`<div class="card" style="margin:12px 0;border-left:4px solid var(--good,#16a34a)"><b style="color:var(--good,#16a34a)">Tiêu hao trong mức bình thường</b><br><small class="mu">Không nguyên liệu nào cao hơn trung bình các lần kiểm trước quá ${WN_TOL} điểm %.</small></div>`:"";
       return`<div class="card" style="margin:12px 0;border-left:4px solid var(--bad,#dc2626)"><b style="color:var(--bad,#dc2626)">Tiêu hao cao hơn bình thường</b><br><small class="mu">So với trung bình các lần kiểm trước (tối đa ${WN_DAYS} ngày). Kiểm tra đếm kho, định lượng, hao hụt hoặc hàng xuất chưa ghi đơn.</small>${gT&&gT.bad?`<div class="row"><b>Cả quán</b><span style="text-align:right"><b>${wnP(hao/dt*100)}%</b> · TB ${wnP(W.T.avg*100)}% · <b style="color:var(--bad,#dc2626)">${gT.a}</b> <small class="mu">≈ +${fmt(Math.max(0,Math.round(hao-W.T.avg*dt)))}</small></span></div>`:""}${L.map(z=>`<div class="row"><span>${esc(z.r.i.name)}</span><span style="text-align:right"><b>${wnP(z.x.c*100)}%</b> · TB ${wnP(z.bs.avg*100)}% · <b style="color:var(--bad,#dc2626)">${z.g.a}</b> <small class="mu">≈ +${fmt(Math.max(0,Math.round((z.x.c-z.bs.avg)*z.x.rv)))}</small></span></div>`).join("")}</div>`})();
-    const IN=S.imp.filter(z=>z.ts>=a&&z.ts<b),tn=IN.reduce((t,z)=>t+z.cost,0),ni=IN.length,svT=R.reduce((t,r)=>t+r.sv,0),pct=dt>0?(hao/dt*100).toLocaleString("vi-VN",{maximumFractionDigits:1}):"",
+    const IN=S.imp.filter(z=>!z.ws&&z.ts>=a&&z.ts<b),tn=IN.reduce((t,z)=>t+z.cost,0),ni=IN.length,svT=R.reduce((t,r)=>t+r.sv,0),pct=dt>0?(hao/dt*100).toLocaleString("vi-VN",{maximumFractionDigits:1}):"",
     vs=gT?`<span style="color:${gT.c};font-weight:600">${gT.a}</span> so với TB ${wnP(W.T.avg*100)}%`:"",
     ab=r=>{const x=curI(r),bs=W.B[r.i.id];return x&&bs?x.c-bs.avg:-9},
     RS=kSo==="hao"&&kCo?R.slice().sort((p,q)=>q.hv-p.hv):kSo==="bt"&&kCo&&chot?R.slice().sort((p,q)=>ab(q)-ab(p)):R,
@@ -1879,7 +1879,7 @@ function smCols(G,o){
   return `<svg viewBox="0 0 ${W} ${H}" style="${o.fw?`width:${W}px;height:${H}px;min-width:${W}px`:"width:100%;height:auto"};display:block" role="group" aria-label="${esc(o.aria||"Biểu đồ")}">${gr}${bs}${lb}</svg>`}
 function smInfo(x,a,b,pa,pb){
   const d=x.d,sl=d.sales||[],inR=(z,u,v)=>!z.cancel&&z.ts>=u&&z.ts<v,L=sl.filter(z=>inR(z,a,b)),P=sl.filter(z=>inR(z,pa,pb)),ig=d.ing||[],by={};ig.forEach(i=>by[i.id]=i);
-  const imp=(d.imp||[]).filter(z=>z.ts>=a&&z.ts<b),kk=(d.kk||[]).filter(z=>z.ts>=a&&z.ts<b),impV=imp.reduce((t,z)=>t+(z.cost||0),0),haoV=ig.reduce((t,i)=>t+fifoCalc(i,a,b,d).v,0);
+  const imp=(d.imp||[]).filter(z=>!z.ws&&z.ts>=a&&z.ts<b),kk=(d.kk||[]).filter(z=>z.ts>=a&&z.ts<b),impV=imp.reduce((t,z)=>t+(z.cost||0),0),haoV=ig.reduce((t,i)=>t+fifoCalc(i,a,b,d).v,0);
   return{...x,L,P,st:smSt(L),pst:smSt(P),impV,haoV,chot:kk.length>0,pct:impV>0&&kk.length?haoV/impV:null,
     low:ig.filter(i=>i.min>0&&i.qty<=i.min),hasIng:ig.length>0,kiemToday:(d.kk||[]).some(z=>today(z.ts)),saleToday:sl.some(z=>!z.cancel&&today(z.ts)),
     od:(d.orders||[]).filter(o=>o.items&&o.items.length&&!o.paid).length,tb:(d.orders||[]).filter(o=>o.tid!=null&&o.items&&o.items.length).length,ct:(d.tables||[]).length,
@@ -1892,7 +1892,7 @@ function smDetModal(R,a,b){
   const d=r.d,ig=d.ing||[],imp=smDet.k==="imp",cl="smDet=null;view()",per=dk(a)===dk(b-DAY)?new Date(a).toLocaleDateString("vi-VN"):new Date(a).toLocaleDateString("vi-VN")+" – "+new Date(b-DAY).toLocaleDateString("vi-VN");
   let rows="",tot=0;
   if(imp){
-    (d.imp||[]).filter(z=>z.ts>=a&&z.ts<b).sort((p,q)=>p.ts-q.ts).forEach(z=>{const i=ig.find(y=>y.id===z.iid)||{name:"?",u:""};tot+=z.cost||0;rows+=`<tr><td>${new Date(z.ts).toLocaleDateString("vi-VN")} ${tm(z.ts)}</td><td>${esc(i.name)}</td><td style="text-align:right">${nf(z.q)} ${esc(i.u)}</td><td style="text-align:right"><b>${fmt(z.cost||0)}</b></td></tr>`})
+    (d.imp||[]).filter(z=>!z.ws&&z.ts>=a&&z.ts<b).sort((p,q)=>p.ts-q.ts).forEach(z=>{const i=ig.find(y=>y.id===z.iid)||{name:"?",u:""};tot+=z.cost||0;rows+=`<tr><td>${new Date(z.ts).toLocaleDateString("vi-VN")} ${tm(z.ts)}</td><td>${esc(i.name)}</td><td style="text-align:right">${nf(z.q)} ${esc(i.u)}</td><td style="text-align:right"><b>${fmt(z.cost||0)}</b></td></tr>`})
   }else{
     ig.map(i=>({i,v:fifoCalc(i,a,b,d).v,q:(d.kk||[]).filter(z=>z.iid===i.id&&z.ts>=a&&z.ts<b).reduce((t,z)=>t+z.d,0)})).filter(x=>Math.abs(x.v)>1e-9||Math.abs(x.q)>1e-9).sort((p,q)=>q.v-p.v).forEach(x=>{tot+=x.v;rows+=`<tr><td>${esc(x.i.name)}</td><td style="text-align:right">${nf(x.q)} ${esc(x.i.u)}</td><td style="text-align:right"><b>${fmt(Math.round(x.v))}</b></td></tr>`})
   }
@@ -2007,7 +2007,7 @@ function vRec(){return `<div style="display:flex;align-items:center;gap:12px;fle
 function catList(){const base=S.cats||[],ex=[...new Set(S.menu.map(m=>m.cat))].filter(c=>c&&!base.includes(c));if(!S.cats||ex.length)S.cats=[...base,...ex];return S.cats}
 const sortM=a=>{const c=catList();return a.slice().sort((x,y)=>c.indexOf(x.cat)-c.indexOf(y.cat))};
 let mtab="mon",mfq="",mfc="Tất cả",mmod=null,mimg="",mdel=false,gEd=null,gDel=null,gErr="";
-/* ===== Bán sỉ: khách, kho sỉ, bán hàng. Làm độc lập, không dùng chung tồn kho, đơn hay báo cáo của quán ===== */
+/* ===== Bán sỉ: khách, kho sỉ, bán hàng. Tồn kho dùng chung với Kho quán; bán sỉ chỉ trừ tồn, không tính vào tiêu hao của quán (số đếm kiểm kho của quán là gốc). Đơn, doanh thu, báo cáo sỉ tách riêng ===== */
 var wsel=null,wsdc=false,wprn=null,wprefMem=null,dmod=null,dam=0,dpm="Tiền mặt",wlf="all",wlb="",wlim=50,wpamt=0,wic={};
 const wsSort=()=>{wsI().sort((a,b)=>(a.o==null?1e9:a.o)-(b.o==null?1e9:b.o)||a.id-b.id)};
 const wsI=()=>S.wsi||(S.wsi=[]),wsL=()=>S.wsl||(S.wsl=[]),custs=()=>S.cust||(S.cust=[]);
@@ -2015,7 +2015,7 @@ const wsLk=p=>{const i=p&&p.src!=null?ing(p.src):null;return i&&String(p.u||"").
 function wsMove(p,d,why){d=Math.round(d*1000)/1000;if(!d)return;const i=wsLk(p);if(!i){p.qty=Math.round(((+p.qty||0)+d)*1000)/1000;return}
   (S.wsx||(S.wsx=[])).push({id:++S.nid,ts:Date.now(),iid:i.id,q:d,by:meName(),n:why||""});i.qty=Math.max(0,Math.round(((+i.qty||0)+d)*1000)/1000)}
 function wsAdd(p,add,c){const i=wsLk(p);if(!i){p.qty=Math.round(((+p.qty||0)+add)*1000)/1000;return}
-  const f=wsF(p);S.imp.push({id:++S.iid,ts:Date.now(),by:meName(),iid:i.id,q:add,cost:Math.round((c>0?c/f:0)*add),ws:1});i.qty=Math.round(((+i.qty||0)+add)*1000)/1000;if(c>0)i.price=Math.round(c/f*(i.f||1))}
+  const f=wsF(p);S.imp.push({id:++S.iid,ts:Date.now(),by:meName(),iid:i.id,q:add,cost:Math.round((c>0?c/f:0)*add),ws:1});i.qty=Math.round(((+i.qty||0)+add)*1000)/1000}
 const custOf=id=>custs().find(c=>c.id===id),wsP=id=>wsI().find(p=>p.id===id);
 const wsF=p=>pk(p)?(+p.f||1):1,wsU=p=>pk(p)?(p.pu||p.u):(p.u||"");
 const wsStk=p=>nf(wsQty(p)/wsF(p))+" "+esc(wsU(p));
