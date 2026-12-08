@@ -392,6 +392,10 @@ function seed(){
 }
 const CHK="postest_chain";
 let CH=(()=>{try{return JSON.parse(localStorage.getItem(CHK))}catch(e){}})()||{cur:"main",list:[{id:"main",key:"postest"}]};
+const lsG=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}},lsS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let GRP=lsG("postest_grp"),VIS=lsG("postest_vis");
+const myCS=()=>CH.list.filter(x=>!GRP||x.g===GRP);
+(()=>{const c=new URLSearchParams(location.search).get("cs");if(!c||!/^\w+$/.test(c)||lsG("postest_link")===c)return;if(!CH.list.some(x=>x.id===c))CH.list.push({id:c,key:"postest_"+c});CH.cur=c;lsS(CHK,JSON.stringify(CH));lsS("postest_link",c);lsS("postest_sess","0")})();
 let SK=(CH.list.find(x=>x.id===CH.cur)||CH.list[0]).key;
 var KD=true;function load(){KD=true;try{const r=localStorage.getItem(SK);if(r)return JSON.parse(r)}catch(e){}return seed()}
 function save(){KD=true;try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
@@ -465,7 +469,7 @@ caidat:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" 
 let SESS=(()=>{try{return+localStorage.getItem("postest_sess")||0}catch(e){return 0}})(),lgErr="",lgPhone="",lgFail=0,lgUntil=0;
 const phoneKey=p=>{let d=String(p||"").replace(/\D/g,"");if(d.startsWith("84"))d="0"+d.slice(2);return d};
 const needLogin=()=>S.staff.some(s=>s.role==="Chủ quán"&&s.phone&&s.pw);
-const sessOk=()=>{const s=S.staff.find(x=>x.id===SESS);return!!(s&&s.phone&&s.pw)};
+const sessOk=()=>{if(VIS&&VIS===SK)return true;const s=S.staff.find(x=>x.id===SESS);return!!(s&&s.phone&&s.pw)};
 let mMore=false,mK="";
 function mGo(k){mMore=false;if(k===PG)view();else nav(k);return false}
 function mobShell(k){
@@ -480,12 +484,14 @@ function mobShell(k){
   m.innerHTML=`<div class="mshb" onclick="if(event.target===this){mMore=false;mobShell()}"><div class="msh"><div class="mgrid">${rest.map(it).join("")}</div><div class="mfs"><a href="#" onclick="mMore=false;logout();return false"><span class="ic">${ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')}</span><span class="lb">Đăng xuất</span></a>${syPill()}</div></div></div>`}
 function loginHtml(){return `<div style="min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px"><div style="display:flex;align-items:center;gap:10px"><span class="logo" style="width:34px;height:34px;border-radius:9px"><svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:#fff;stroke:none"><path d="M12 4a1.6 1.6 0 0 1 1.6 1.6v.4a7.6 7.6 0 0 1 6 7.4v.6H4.4v-.6a7.6 7.6 0 0 1 6-7.4v-.4A1.6 1.6 0 0 1 12 4z"/><rect x="3" y="16" width="18" height="2.6" rx="1.3"/></svg></span><b style="font-size:20px;letter-spacing:-.01em">${esc(S.store.name||"POS")}</b></div><form onsubmit="${fpOn?'doForgot()':'doLogin()'};return false" style="width:100%;max-width:360px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:14px">${fpOn?fpInner():`<b style="font-size:17px">Đăng nhập</b><label class="mf" style="gap:6px"><span style="font-size:13px;font-weight:600">Số điện thoại</span><input id="lg_p" type="text" inputmode="tel" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(lgPhone)}" style="width:100%"></label><label class="mf" style="gap:6px"><span style="font-size:13px;font-weight:600">Mật khẩu</span><input id="lg_w" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%"></label><label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer"><input type="checkbox" onchange="$('#lg_w').type=this.checked?'text':'password'" style="width:18px;height:18px"> Hiện mật khẩu</label>${lgErr?`<small style="color:#dc2626">${esc(lgErr)}</small>`:""}<a href="#" onclick="fpToggle(true);return false" style="font-size:13px;align-self:flex-end;text-decoration:underline;color:inherit">Quên mật khẩu?</a><button class="p" type="submit" style="width:100%;padding:11px;border-radius:8px;font-weight:600;margin-top:4px">Đăng nhập</button><small class="mu" style="text-align:center">Tài khoản do chủ quán cấp.</small>`}</form></div>`}
 function loginShow(force){let e=$("#lgin");if(!e){e=document.createElement("div");e.id="lgin";e.style.cssText="position:fixed;inset:0;z-index:999;background:var(--bg);overflow:auto";document.body.appendChild(e);force=true;$("#side").innerHTML="";["#mtop","#mbar","#msheet"].forEach(x=>{const z=$(x);if(z)z.remove()});$("#app").innerHTML=""}if(force){e.innerHTML=loginHtml();const i=$(lgPhone?"#lg_w":"#lg_p");if(i)i.focus()}}
-async function doLogin(){lgPhone=$("#lg_p").value;const ph=phoneKey(lgPhone),pw=$("#lg_w").value;
+async function doLogin(){lgPhone=$("#lg_p").value;
+  {const k=phoneKey(lgPhone),has=d=>d&&(d.staff||[]).some(x=>x.phone&&x.pw&&phoneKey(x.phone)===k);if(k&&!has(S)){const t=CH.list.find(x=>x.id!==CH.cur&&has(ldk(x.key)));if(t)switchStore(t.id)}}
+  const ph=phoneKey(lgPhone),pw=$("#lg_w").value;
   if(Date.now()<lgUntil){lgErr="Nhập sai nhiều lần. Thử lại sau "+Math.ceil((lgUntil-Date.now())/1000)+" giây.";return loginShow(true)}
   const s=S.staff.find(x=>x.phone&&x.pw&&ph&&phoneKey(x.phone)===ph),ok=!!(s&&pw&&await pwOk(s,pw));
   if(!ok){lgFail++;if(lgFail>=5){lgFail=0;lgUntil=Date.now()+6e4}lgErr="Số điện thoại hoặc mật khẩu không đúng.";return loginShow(true)}
-  lgFail=0;lgErr="";lgPhone="";rcNew=null;SESS=s.id;S.me=s.id;try{localStorage.setItem("postest_sess",s.id)}catch(e){}lg("Đăng nhập",s.name);view()}
-function logout(){if(!needLogin()){const o=S.staff.find(s=>s.role==="Chủ quán");if(isOwner()&&o){nav("nhanvien");nvT("ds");editStaff(o.id)}return}lg("Đăng xuất",meName());SESS=0;pwShow={};try{localStorage.removeItem("postest_sess")}catch(e){}leave();view()}
+  lgFail=0;lgErr="";lgPhone="";GRP=(CH.list.find(x=>x.id===CH.cur)||{}).g||"";VIS="";lsS("postest_grp",GRP);lsS("postest_vis","");rcNew=null;SESS=s.id;S.me=s.id;try{localStorage.setItem("postest_sess",s.id)}catch(e){}lg("Đăng nhập",s.name);view()}
+function logout(){if(!needLogin()){const o=S.staff.find(s=>s.role==="Chủ quán");if(isOwner()&&o){nav("nhanvien");nvT("ds");editStaff(o.id)}return}lg("Đăng xuất",meName());SESS=0;VIS="";lsS("postest_vis","");pwShow={};try{localStorage.removeItem("postest_sess")}catch(e){}leave();view()}
 function loginBn(){return needLogin()||!isOwner()?"":`<div class="card" style="margin-bottom:14px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Chưa bật đăng nhập.</b> Đặt số điện thoại và mật khẩu cho Chủ quán trong mục Nhân viên để nhân viên phải đăng nhập mới vào được.</span><button class="p" onclick="nav('nhanvien')">Đặt ngay</button></div>`}
 async function saveStaff(){
   const er=t=>{const x=$("#st_e");if(x)x.textContent=t};
@@ -528,7 +534,7 @@ function view(){
   const pend=S.kitchen.filter(t=>t.st!=="done").length;
   const me=S.staff.find(s=>s.id===S.me)||S.staff[0]||{name:"—",role:""};
   document.title=S.store.name;
-  setH($("#side"),`<div class="sw"><span class="logo">${ico(IC.store)}</span><div class="t"><b>${esc(S.store.name)}</b><small>${esc(me.name)} · ${esc(me.role)}</small></div>${isOwner()&&CH.list.length>1?stSw():needLogin()?"":`<span class="chev ic">${ico('<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>')}</span><select title="Đổi người thao tác" onchange="S.me=+this.value;save();view()">${S.staff.map(s=>`<option value="${s.id}" ${s.id===S.me?"selected":""}>${esc(s.name)} · ${esc(s.role)}</option>`).join("")}</select>`}</div>`+
+  setH($("#side"),`<div class="sw"><span class="logo">${ico(IC.store)}</span><div class="t"><b>${esc(S.store.name)}</b><small>${esc(me.name)} · ${esc(me.role)}</small></div>${isOwner()&&myCS().length>1?stSw():needLogin()?"":`<span class="chev ic">${ico('<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>')}</span><select title="Đổi người thao tác" onchange="S.me=+this.value;save();view()">${S.staff.map(s=>`<option value="${s.id}" ${s.id===S.me?"selected":""}>${esc(s.name)} · ${esc(s.role)}</option>`).join("")}</select>`}</div>`+
    NAV.filter(n=>navOk(n[0])).map(n=>`<a href="#${n[0]}" onclick="return nav('${n[0]}')" class="${n[0]===k?"on":""}" title="${n[1]}"><span class="ic">${ico(IC[n[0]])}</span><span class="lb">${n[1]}</span>${n[0]==="bep"&&kcnt()?`<i class="bd kb">${kcnt()}</i>`:""}${n[0]==="chamcong"&&swIn()?`<i class="bd kb">${swIn()}</i>`:""}</a>`).join("")+(`<a class="lgo" href="#" onclick="logout();return false" title="Đăng xuất"><span class="ic">${ico('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>')}</span><span class="lb">Đăng xuất</span></a>${syPill()}`));mobShell(k);
   $("#side").classList.add("lo");
   const V={ban:()=>ordN(cur)?vOrder(ordN(cur)):vTables(),bep:vKitchen,donhang:vOrders,chamcong:vAtt,kho:vStock,baocao:vReport,tonghop:vSum,menu:vMenu,congthuc:vRec,si:vWs,sodo:vMap,nhanvien:vStaff,caidat:vSet};
@@ -1794,7 +1800,7 @@ const sum=a=>a.reduce((x,s)=>x+s.total,0);
 let rpF={rng:"today",from:"",to:""},rpS="store",rpCp=0,rpTxt="";
 function rbSet(k,v){if(k==="scope")rpS=v;else{rpF[k]=v;if(k==="rng"&&v==="custom"&&!rpF.from)rpF.from=rpF.to=dk(Date.now())}rpTxt="";view()}
 function rpRange(){if(rpF.rng==="custom"){const f=rpF.from?new Date(rpF.from+"T00:00").getTime():new Date().setHours(0,0,0,0),e=rpF.to?new Date(rpF.to+"T00:00").getTime():f;return[Math.min(f,e),Math.max(f,e)+DAY]}return rg(rpF.rng)}
-function rpStores(){const all=CH.list.map((x,i)=>{const d=x.id===CH.cur?S:ldk(x.key);return d&&d.store?{id:x.id,d,name:d.store.name||"Quán",c:SMC[i%SMC.length]}:null}).filter(Boolean);const own=isOwner();let use;
+function rpStores(){const all=myCS().map((x,i)=>{const d=x.id===CH.cur?S:ldk(x.key);return d&&d.store?{id:x.id,d,name:d.store.name||"Quán",c:SMC[i%SMC.length]}:null}).filter(Boolean);const own=isOwner();let use;
   if(own&&rpS==="chain"&&all.length>1)use=all;
   else if(own&&rpS!=="store"&&all.some(x=>x.id===rpS))use=all.filter(x=>x.id===rpS);
   else use=all.filter(x=>x.id===CH.cur);
@@ -1899,7 +1905,7 @@ function smDetModal(R,a,b){
   const th=imp?`<tr><th>Thời gian</th><th>Nguyên liệu</th><th style="text-align:right">Số lượng</th><th style="text-align:right">Thành tiền</th></tr>`:`<tr><th>Nguyên liệu</th><th style="text-align:right">Đã dùng</th><th style="text-align:right">Thành tiền</th></tr>`;
   return `<div class="mo" onclick="if(event.target===this){${cl}}"><div class="md" style="max-width:640px"><div class="mh"><div><b>${imp?"Tiền nhập vào":"Tiêu hao nguyên liệu"} · ${esc(r.name)}</b><br><small class="mu">${per}</small></div><button class="mx" onclick="${cl}">×</button></div><div class="mb"><div class="scroll"><table>${th}${rows||`<tr><td colspan="4" class="mu">${imp?"Chưa có phiếu nhập trong khoảng này.":"Chưa kiểm kho trong khoảng này."}</td></tr>`}</table></div><div class="row" style="margin-top:10px"><b style="flex:1">Tổng cộng</b><b>${fmt(Math.round(tot))}</b></div>${imp?"":`<small class="mu">Tiêu hao = lượng dùng tính theo các lần kiểm kho, nhân với giá lô nhập trước dùng trước.</small>`}</div></div></div>`}
 function vSum(){
-  const owner=isOwner(),ALL=CH.list.map((x,i)=>{const d=x.id===CH.cur?S:ldk(x.key);return d&&d.store?{id:x.id,d,name:d.store.name||"Quán",c:SMC[i%SMC.length]}:null}).filter(Boolean);
+  const owner=isOwner(),ALL=myCS().map((x,i)=>{const d=x.id===CH.cur?S:ldk(x.key);return d&&d.store?{id:x.id,d,name:d.store.name||"Quán",c:SMC[i%SMC.length]}:null}).filter(Boolean);
   let SS=owner?ALL:ALL.filter(x=>x.id===CH.cur);
   if(owner&&smF.st!=="all"){const f=SS.filter(x=>x.id===smF.st);if(f.length)SS=f;else smF.st="all"}
   const[a,b,pa,pb]=smRange(),NA=SS.map(x=>smInfo(x,a,b,pa,pb)),R=NA,ALLI=(owner?ALL:SS).map(x=>smInfo(x,a,b,pa,pb));
@@ -2560,7 +2566,7 @@ const stOk=t=>can("settings")||t==="tk";
 function vSet(){
   if(!stOk(sTab))sTab="tk";
   const B={quan:sQuan,tt:sPay,chuoi:sChain,dongbo:sSync,may:sDev,tk:sAcc,nk:sLog}[sTab]();
-  return `<h2 style="margin-top:0">Cài đặt</h2><div class="seg" style="margin-bottom:16px;max-width:100%;overflow-x:auto">${ST.filter(t=>stOk(t[0])).map(t=>`<button class="${t[0]===sTab?"on":""}" onclick="sTab='${t[0]}';view()">${t[1]}</button>`).join("")}</div>${B}`;
+  return `<h2 style="margin-top:0">Cài đặt</h2><div class="seg" style="margin-bottom:16px;max-width:100%;overflow-x:auto">${ST.filter(t=>stOk(t[0])&&!(GRP&&t[0]==="dongbo")).map(t=>`<button class="${t[0]===sTab?"on":""}" onclick="sTab='${t[0]}';view()">${t[1]}</button>`).join("")}</div>${B}`;
 }
 const COLS=[["Cam","#ea580c"],["Đỏ","#dc2626"],["Hồng","#e11d48"],["Tím","#7c3aed"],["Xanh dương","#2563eb"],["Xanh ngọc","#0f766e"],["Xanh lá","#15803d"],["Nâu","#92400e"],["Đen","#18181b"]];
 function applyColor(){const c=S.store.color||"#ea580c",r=document.documentElement.style;r.setProperty("--pr",c);r.setProperty("--busy","color-mix(in srgb,"+c+" 20%,var(--card))");r.setProperty("--hov","color-mix(in srgb,"+c+" 8%,var(--card))")}
@@ -2663,31 +2669,36 @@ function sPay(){return `<h3 style="margin:0 0 8px">Tài khoản nhận tiền c�
 function sPayW(){const b=wbank(),ok=b.bin&&b.acc;return `<div class="card" style="max-width:520px"><div class="row"><span>Ngân hàng</span><select onchange="wbank().bin=this.value;lg('Cài đặt','Đổi ngân hàng nhận tiền sỉ');save();view()"><option value="">— Chọn —</option>${BANKS.map(x=>`<option value="${x[0]}" ${x[0]===b.bin?"selected":""}>${x[1]}</option>`).join("")}</select></div>${fr("Số tài khoản",b.acc,"wbank().acc=this.value.replace(/[^0-9]/g,'');lg('Cài đặt','Đổi số tài khoản nhận tiền sỉ');save();view()")}${fr("Tên chủ TK",b.name,"wbank().name=this.value.toUpperCase();save()")}<p class="mu">Mã QR ở bước Thanh toán của Bán sỉ dùng tài khoản này, số tiền và nội dung là mã phiếu sỉ.</p>${ok?`<div class="qr" style="text-align:center"><img alt="QR thử sỉ" src="${qrUrl(vietqr(10000,"TESTSI",b))}"><br><small class="mu">Mã thử · 10.000đ</small></div>`:`<p class="mu">Chọn ngân hàng và nhập số tài khoản để xem mã thử.</p>`}</div>`}
 function sPay0(){const b=bank(),ok=b.bin&&b.acc;return `<div class="card" style="max-width:520px"><div class="row"><span>Ngân hàng</span><select onchange="bank().bin=this.value;lg('Cài đặt','Đổi ngân hàng nhận tiền');save();view()"><option value="">— Chọn —</option>${BANKS.map(x=>`<option value="${x[0]}" ${x[0]===b.bin?"selected":""}>${x[1]}</option>`).join("")}</select></div>${fr("Số tài khoản",b.acc,"bank().acc=this.value.replace(/[^0-9]/g,'');lg('Cài đặt','Đổi số tài khoản nhận tiền');save();view()")}${fr("Tên chủ TK",b.name,"bank().name=this.value.toUpperCase();save()")}<p class="mu">Mã QR ở màn hình thanh toán tự điền số tiền của từng đơn.</p>${ok?`<div class="qr" style="text-align:center"><img alt="QR thử" src="${qrUrl(vietqr(10000,"TEST"))}"><br><small class="mu">Mã thử · 10.000đ</small></div>`:`<p class="mu">Chọn ngân hàng và nhập số tài khoản để xem mã thử.</p>`}</div>`}
 const ldk=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
-function sChain(){return `<div class="card" style="max-width:860px"><div class="bar"><b style="font-size:17px">Các quán của ${esc(S.store.name)}</b><button class="p r" onclick="smod='add';sdel=false;view();$('#sn_n').focus()">+ Thêm quán</button></div><div class="card" style="padding:0;overflow:hidden">${CH.list.map(x=>{const cu=x.id===CH.cur,d=cu?S:(ldk(x.key)||{store:{name:"Quán mới"},orders:[]}),n=(d.orders||[]).filter(o=>o.items&&o.items.length&&!o.paid).length;return `<div class="orow" ${cu?"":`onclick="switchStore('${x.id}')"`} style="${cu?"cursor:default":""}"><div style="flex:1"><b>${esc(d.store.name)}${cu?" (đang xem)":""}</b><br><small class="mu">${esc(d.store.addr||"Chưa có địa chỉ")} · ${n} đơn đang mở</small></div><button onclick="event.stopPropagation();editStore('${x.id}')">✎ Sửa</button></div>`}).join("")}</div></div>${smod?storeModal():""}`}
+function sChain(){return `<div class="card" style="max-width:860px"><div class="bar"><b style="font-size:17px">Các quán của ${esc(S.store.name)}</b><button class="p r" onclick="smod='add';sdel=false;view();$('#sn_n').focus()">+ Thêm quán</button></div><div class="card" style="padding:0;overflow:hidden">${myCS().map(x=>{const cu=x.id===CH.cur,d=cu?S:(ldk(x.key)||{store:{name:"Quán mới"},orders:[]}),n=(d.orders||[]).filter(o=>o.items&&o.items.length&&!o.paid).length;return `<div class="orow" ${cu?"":`onclick="swStore('${x.id}')"`} style="${cu?"cursor:default":""}"><div style="flex:1"><b>${esc(d.store.name)}${cu?" (đang xem)":""}</b><br><small class="mu">${esc(d.store.addr||"Chưa có địa chỉ")} · ${n} đơn đang mở</small></div><button onclick="event.stopPropagation();editStore('${x.id}')">✎ Sửa</button></div>`}).join("")}</div></div>${smod?storeModal():""}`}
+function ownSel(x){const gs=[...new Set(CH.list.map(y=>y.g).filter(Boolean))],nm=g=>CH.list.filter(y=>y.g===g).map(stName).join(", ");
+  return `<label class="mf"><span>Chủ sở hữu cơ sở</span><select id="sn_g"><option value="">Của tôi (chủ chuỗi)</option>${gs.map(g=>`<option value="${esc(g)}" ${x.g===g?"selected":""}>Chủ riêng: ${esc(nm(g))}</option>`).join("")}${x.g?"":`<option value="new">Giao cho chủ quán mới</option>`}</select></label>${x.g?`<small class="mu">Link đăng nhập cho chủ quán này: ${esc(location.origin+location.pathname+"?cs="+x.id)}</small>`:""}`}
 function storeModal(){const cl="smod=false;sdel=false;view()",ed=smod!=="add",x=ed&&CH.list.find(z=>z.id===smod),d=x?(x.id===CH.cur?S:(ldk(x.key)||{store:{}})):{store:{}};
-  return `<div class="mo" onclick="if(event.target===this){${cl}}"><div class="md" style="max-width:480px"><div class="mh"><b>${ed?"Sửa quán":"Thêm quán"}</b><button class="mx" onclick="${cl}">×</button></div><div class="mb"><label class="mf"><span>Tên quán</span><input id="sn_n" value="${esc(d.store.name||"")}"></label><label class="mf"><span>Địa chỉ</span><input id="sn_a" value="${esc(d.store.addr||"")}"></label>${ed?(CH.list.length>1&&sdel?`<small style="color:#dc2626">Xóa quán sẽ xóa toàn bộ thực đơn, đơn hàng, kho và chấm công của quán này, không khôi phục được.</small>`:""):`<label style="display:flex;gap:8px;align-items:center"><input id="sn_c" type="checkbox" checked> Sao chép thực đơn và sơ đồ bàn từ quán đang xem</label>`}</div><div class="mfoot">${ed&&CH.list.length>1?`<button style="margin-right:auto;color:#dc2626${sdel?";border-color:#dc2626":""}" onclick="delStore('${smod}')">${sdel?"Bấm lần nữa để xóa quán":"Xóa quán"}</button>`:""}<button onclick="${cl}">Hủy</button><button class="p" onclick="${ed?"saveStore()":"addStore()"}">${ed?"Lưu":"Thêm quán"}</button></div></div></div>`}
+  return `<div class="mo" onclick="if(event.target===this){${cl}}"><div class="md" style="max-width:480px"><div class="mh"><b>${ed?"Sửa quán":"Thêm quán"}</b><button class="mx" onclick="${cl}">×</button></div><div class="mb"><label class="mf"><span>Tên quán</span><input id="sn_n" value="${esc(d.store.name||"")}"></label><label class="mf"><span>Địa chỉ</span><input id="sn_a" value="${esc(d.store.addr||"")}"></label>${ed?(CH.list.length>1&&sdel?`<small style="color:#dc2626">Xóa quán sẽ xóa toàn bộ thực đơn, đơn hàng, kho và chấm công của quán này, không khôi phục được.</small>`:""):`<label style="display:flex;gap:8px;align-items:center"><input id="sn_c" type="checkbox" checked> Sao chép thực đơn và sơ đồ bàn từ quán đang xem</label>`}${ed&&!GRP&&x.id!=="main"?ownSel(x):""}</div><div class="mfoot">${ed&&myCS().length>1?`<button style="margin-right:auto;color:#dc2626${sdel?";border-color:#dc2626":""}" onclick="delStore('${smod}')">${sdel?"Bấm lần nữa để xóa quán":"Xóa quán"}</button>`:""}<button onclick="${cl}">Hủy</button><button class="p" onclick="${ed?"saveStore()":"addStore()"}">${ed?"Lưu":"Thêm quán"}</button></div></div></div>`}
 function editStore(id){smod=id;sdel=false;view();$("#sn_n").focus()}
 function saveStore(){const n=$("#sn_n").value.trim();if(!n){$("#sn_n").focus();return}const x=CH.list.find(z=>z.id===smod);if(!x)return;const a=$("#sn_a").value.trim();
+  const q=$("#sn_g");if(q&&!GRP){x.g=q.value==="new"?"c"+x.id:q.value;x.gd=1;lsS(CHK,JSON.stringify(CH))}
   if(x.id===CH.cur){S.store.name=n;S.store.addr=a;lg("Chuỗi quán","Sửa quán "+n);save()}
   else{const d=ldk(x.key);if(d){d.store=d.store||{};d.store.name=n;d.store.addr=a;try{localStorage.setItem(x.key,JSON.stringify(d))}catch(e){}}}
   smod=false;sdel=false;view()}
-function delStore(id){if(CH.list.length<2)return;if(!sdel){sdel=true;view();return}
+function delStore(id){if(myCS().length<2||!myCS().some(x=>x.id===id))return;if(!sdel){sdel=true;view();return}
   const x=CH.list.find(z=>z.id===id);if(!x)return;const nm=((id===CH.cur?S:ldk(x.key))||{store:{}}).store.name||"Quán";
   CH.list=CH.list.filter(z=>z.id!==id);try{localStorage.removeItem(x.key)}catch(e){}
   smod=false;sdel=false;
-  if(id===CH.cur){CH.cur=CH.list[0].id;SK=CH.list[0].key;try{localStorage.setItem(CHK,JSON.stringify(CH))}catch(e){}S=load();cur=null;sv=null;lg("Chuỗi quán","Xóa quán "+nm);chk()}
+  if(id===CH.cur){CH.cur=myCS()[0].id;SK=myCS()[0].key;try{localStorage.setItem(CHK,JSON.stringify(CH))}catch(e){}S=load();cur=null;sv=null;lg("Chuỗi quán","Xóa quán "+nm);chk()}
   else{try{localStorage.setItem(CHK,JSON.stringify(CH))}catch(e){}lg("Chuỗi quán","Xóa quán "+nm);view()}}
 function addStore(){const n=$("#sn_n").value.trim();if(!n){$("#sn_n").focus();return}
   const d=seed();d.store.name=n;d.store.addr=$("#sn_a").value.trim();
   if($("#sn_c").checked){d.menu=JSON.parse(JSON.stringify(S.menu));d.tables=JSON.parse(JSON.stringify(S.tables));d.areas=JSON.parse(JSON.stringify(S.areas||[]));d.nid=Math.max(d.nid,S.nid)}
   const id="s"+Date.now().toString(36),key="postest_"+id;
   try{localStorage.setItem(key,JSON.stringify(d))}catch(e){}
-  lg("Chuỗi quán","Thêm quán "+n);CH.list.push({id,key});smod=false;switchStore(id)}
+  lg("Chuỗi quán","Thêm quán "+n);CH.list.push({id,key,g:GRP,gd:1});lsS(CHK,JSON.stringify(CH));smod=false;swStore(id)}
 const stName=x=>x.id===CH.cur?S.store.name:(((ldk(x.key)||{}).store||{}).name||"Quán");
-function stSw(){return `<span class="chev ic">${ico('<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>')}</span><select title="Đổi cơ sở" onchange="stPick(this.value)">${CH.list.map(x=>`<option value="${esc(String(x.id))}" ${x.id===CH.cur?"selected":""}>${esc(stName(x))}</option>`).join("")}</select>`}
+function stSw(){return `<span class="chev ic">${ico('<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>')}</span><select title="Đổi cơ sở" onchange="stPick(this.value)">${myCS().map(x=>`<option value="${esc(String(x.id))}" ${x.id===CH.cur?"selected":""}>${esc(stName(x))}</option>`).join("")}</select>`}
 function stPick(v){if(v==="__mg"){sTab="chuoi";PG==="caidat"?view():nav("caidat");return}const x=CH.list.find(z=>String(z.id)===String(v));if(x)swStore(x.id)}
-function swStore(id){const m=S.staff.find(s=>s.id===S.me)||{},ph=m.phone,pw=m.pw;switchStore(id);
-  if(needLogin()&&!sessOk()&&ph&&pw){const o=S.staff.find(s=>s.role==="Chủ quán"&&s.phone===ph&&s.pw===pw);if(o){SESS=o.id;S.me=o.id;try{localStorage.setItem("postest_sess",o.id)}catch(e){}view()}}}
+function swStore(id){if(!isOwner()||!myCS().some(x=>x.id===id))return;if(id===CH.cur)return view();const m=S.staff.find(x=>x.id===S.me)||{},ph=phoneKey(m.phone);VIS="";switchStore(id);
+  const o=ph&&S.staff.find(x=>x.role==="Chủ quán"&&x.pw&&phoneKey(x.phone)===ph);
+  if(o){SESS=S.me=o.id;lsS("postest_sess",o.id)}else{VIS=SK;SESS=0;S.me=-1}
+  lsS("postest_vis",VIS);view()}
 function switchStore(id){const x=CH.list.find(z=>z.id===id);if(!x||id===CH.cur){view();return}save();CH.cur=id;SK=x.key;try{localStorage.setItem(CHK,JSON.stringify(CH))}catch(e){}S=load();cur=null;sv=null;chk()}
 let DV=(()=>{try{return JSON.parse(localStorage.getItem("postest_dev"))}catch(e){}})()||{theme:"auto",fs:100};
 function dvApply(){const r=document.documentElement;DV.theme==="auto"?r.removeAttribute("data-theme"):r.setAttribute("data-theme",DV.theme);r.style.zoom=DV.fs/100}
@@ -2904,12 +2915,14 @@ async function syInit(key,St){
 async function syChain(){
   const key=SY.code+".chain",rows=await syRpc("pos_pull",{p_key:key,p_since:null,p_limit:5}),r=rows.find(x=>x.rid==="list"),rem=(r&&r.data)||{list:[],gone:[]};
   const gone=new Set([...(rem.gone||[]),...(SY.gone||[])]),list=CH.list.filter(x=>!gone.has(x.id)||x.id===CH.cur);
-  (rem.list||[]).forEach(x=>{if(!gone.has(x.id)&&!list.some(y=>y.id===x.id))list.push({id:x.id,key:x.key})});
-  const ids=a=>a.map(x=>x.id).sort().join("|");
+  (rem.list||[]).forEach(x=>{if(!gone.has(x.id)&&!list.some(y=>y.id===x.id))list.push({id:x.id,key:x.key,g:x.g||""})});
+  list.forEach(x=>{const y=(rem.list||[]).find(z=>z.id===x.id);if(y&&!x.gd&&(x.g||"")!==(y.g||"")){x.g=y.g||"";lsS(CHK,JSON.stringify(CH));SYV=true}});
+  const ids=a=>a.map(x=>x.id+":"+(x.g||"")).sort().join("|");
   if(ids(list)!==ids(CH.list)){CH.list=list;try{localStorage.setItem(CHK,JSON.stringify(CH))}catch(e){}SYV=true}
-  const out={list:CH.list.map(x=>({id:x.id,key:x.key})),gone:[...gone]};
+  const out={list:CH.list.map(x=>({id:x.id,key:x.key,g:x.g||""})),gone:[...gone]};
   if(!r||ids(out.list)!==ids(rem.list||[])||out.gone.slice().sort().join("|")!==(rem.gone||[]).slice().sort().join("|"))
     await syRpc("pos_push",{p_key:key,p_device:SY.dev,p_rows:[{kind:"chain",rid:"list",data:out,deleted:false}]});
+  CH.list.forEach(x=>delete x.gd);lsS(CHK,JSON.stringify(CH));
 }
 async function syTick(force){
   if(!SY.on||SYB||(document.hidden&&!force))return;
@@ -2945,7 +2958,7 @@ function syPill(){
   return `<a href="#caidat" class="syp${SY.on&&SYS.st==="err"?"":" ok"}" title="${esc(syLabel()+(SYS.msg&&SY.on?" · "+SYS.msg:""))}" onclick="sTab='dongbo';return PG==='caidat'?(view(),false):nav('caidat')"><span class="dot" style="background:${c};margin:0"></span><span class="lb" style="font-size:13px">${esc(syLabel())}</span></a>`;
 }
 function syViewPill(){const e=document.querySelector(".syp");if(e)e.outerHTML=syPill()}
-function sSync(){
+function sSync(){if(GRP)return"";
   const u=SYUI||{},own=isOwner(),on=SY.on;
   const card=(t,b)=>`<div class="card" style="max-width:760px;margin-bottom:14px"><b style="font-size:17px">${t}</b><div style="display:flex;flex-direction:column;gap:14px;margin-top:12px">${b}</div></div>`;
   return card("Máy chủ dữ liệu",`<p class="mu" style="margin:0">Đơn, thực đơn, kho, chấm công và cài đặt được lưu trên máy chủ Supabase, tách riêng khỏi file phần mềm. Cập nhật hoặc thay file phần mềm không làm mất dữ liệu. Các máy nhập cùng một mã quán sẽ dùng chung dữ liệu.</p>
