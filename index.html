@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="app-build" content="2026-12-09.9"><meta name="theme-color" content="#f2500a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="POS Quán Ăn"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="app-build" content="2026-12-09.10"><meta name="theme-color" content="#f2500a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="POS Quán Ăn"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 tr[data-ed]:hover td{background:var(--hov)}
 </style><style>.rcb{position:absolute;top:6px;left:6px;z-index:2;width:34px;height:34px;min-width:34px!important;min-height:34px!important;padding:0;border-radius:99px;font-size:16px;line-height:1;background:var(--card);border:1px solid var(--bd);box-shadow:0 1px 4px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center}.rcs{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}.rcs h4{margin:0}.rcl{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}.rcm textarea{min-height:90px}</style>
 </head><body>
@@ -580,9 +580,18 @@ function viewSoft(){
   SOFT=true;try{view()}finally{SOFT=false}
   if(key===PG+"|"+cur){if(window.scrollY!==y)window.scrollTo(0,y);const m2=document.querySelector("main");if(m2&&m2.scrollTop!==mt)m2.scrollTop=mt}
 }
+/* Hai máy cùng tạo đơn khi chưa đồng bộ nhau sẽ cùng ra một số (vd 2 đơn #1). Mỗi ngày mỗi số chỉ thuộc 1 đơn: đơn mở sớm nhất giữ số, đơn trùng sau đó lấy số tiếp theo (chỉ xét 7 ngày gần đây) */
+function dnHeal(){const E=new Map(),lim=Date.now()-6048e5;
+  const put=(o,t)=>{if(!o||!o.dn||t<lim)return;const id=o.code||("n"+o.no);let e=E.get(id);if(!e){e={t:t,L:[]};E.set(id,e)}e.L.push(o);if(t<e.t)e.t=t};
+  S.orders.forEach(o=>put(o,o.ts||0));S.sales.forEach(z=>put(z,z.opened||z.ts||0));
+  const D={};E.forEach(e=>{const k=ymd(e.t);(D[k]=D[k]||[]).push(e)});let ch=false;
+  Object.keys(D).forEach(k=>{const a=D[k].sort((x,y)=>x.t-y.t),used=new Set();let mx=0;a.forEach(e=>{mx=Math.max(mx,e.L[0].dn)});
+    a.forEach(e=>{const d=e.L[0].dn;if(!used.has(d)){used.add(d)}else{const n=++mx;e.L.forEach(o=>{o.dn=n});used.add(n);ch=true}})});
+  if(ch)save()}
 function view(){
   if(KD){KD=false;ingSort();try{wsSort()}catch(e){}kkHeal();kkNorm();KD=false}
   if(S.orders.some(o=>!o.dn)||S.sales.some(z=>!z.dn))dnMigrate();
+  try{dnHeal()}catch(e){}
   if(needLogin()){if(!sessOk()){loginShow();return}S.me=SESS;const lo=$("#lgin");if(lo)lo.remove()}else{const lo=$("#lgin");if(lo)lo.remove()}
   const h=PG;let k=NAV.some(n=>n[0]===h)?h:"ban";if(!navOk(k)){const f=NAV.find(n=>navOk(n[0]));if(f)k=f[0]}
   const pend=S.kitchen.filter(t=>t.st!=="done").length;
