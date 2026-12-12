@@ -2651,7 +2651,7 @@ async function whereChk(w){w=w||"vào ca";const a=attC();
   return{ok:true}}
 async function chk(){GATE=await whereChk();view()}
 let CKM="",CKB=false,CKT=0;
-const lkHtml=()=>CKM?`<div class="card" style="margin-bottom:14px;border-color:#dc2626"><small style="color:#dc2626">📍 ${esc(CKM)}</small></div>`:"";
+const lkHtml=()=>CKM&&attC().mode!=="off"?`<div class="card" style="margin-bottom:14px;border-color:#dc2626"><small style="color:#dc2626">📍 ${esc(CKM)}</small></div>`:"";
 /* Bấm Vào ca hoặc Ra ca: kiểm tra wifi/GPS ngay lúc bấm. Chủ quán không bị kiểm. */
 async function clockGo(){
   const s=S.staff.find(x=>x.id===S.me)||S.staff[0];if(!s)return;
@@ -2912,6 +2912,7 @@ function syApply(rows,force,wipe){
   (by.meta||[]).forEach(r=>{
     const key="meta/"+r.rid,h=hsh(canon(r.data));
     if(!force&&SYL[key]===h)return;
+    {const rs=r.data&&r.data.store;if(!isOwner()&&rs&&rs.att&&S.store&&canon(S.store.att||{})!==canon(rs.att)){S.store.att=JSON.parse(JSON.stringify(rs.att));CKM="";n++}}
     if(!force&&SYL[key]!==undefined&&hsh(canon(syMeta()))!==SYL[key])return;
     const d=r.data||{};Object.keys(d).forEach(k=>{S[k]=SYN.includes(k)?Math.max(+S[k]||0,+d[k]||0):d[k]});
     SYL[key]=h;n++;
