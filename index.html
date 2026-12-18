@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="app-build" content="2026-12-09.10"><meta name="theme-color" content="#f2500a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="POS Quán Ăn"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="app-build" content="2026-12-18.1"><meta name="theme-color" content="#f2500a"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="POS Quán Ăn"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 tr[data-ed]:hover td{background:var(--hov)}
 </style><style>.rcb{position:absolute;top:6px;left:6px;z-index:2;width:34px;height:34px;min-width:34px!important;min-height:34px!important;padding:0;border-radius:99px;font-size:16px;line-height:1;background:var(--card);border:1px solid var(--bd);box-shadow:0 1px 4px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center}.rcs{border:1px solid var(--bd);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}.rcs h4{margin:0}.rcl{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px}.rcm textarea{min-height:90px}</style>
 </head><body>
@@ -741,7 +741,7 @@ async function qrCheck(){
 }
 const mgrOk=()=>{const m=S.staff.find(s=>s.id===S.me);return !m||m.role==="Chủ quán"||m.role==="Quản lý"};
 function payManual(){if(!can("pay"))return;const o=ordN(cur);if(o)lg("Thanh toán","Xác nhận tay chuyển khoản · đơn #"+o.no+" · "+fmt(stot(o)));pay("Chuyển khoản")}
-setInterval(qrCheck,3000);
+setInterval(qrCheck,2000);
 
 /* ===== Bếp ===== */
 function vKitchen(){
@@ -2939,7 +2939,7 @@ const hsh=s=>{let a=5381,b=52711;for(let i=0;i<s.length;i++){const c=s.charCodeA
 const SYA={menu:{k:r=>r.id,del:1},tables:{k:r=>r.id,del:1},staff:{k:r=>r.id,del:1},areas:{k:r=>r.id,del:1},orders:{k:r=>r.no+"_"+r.ts,del:1},kitchen:{k:r=>r.id+"_"+r.ts,del:1},ing:{k:r=>r.id,del:1},cust:{k:r=>r.id,del:1},wsi:{k:r=>r.id,del:1},wsl:{k:r=>r.id},wsx:{k:r=>r.id+"_"+r.ts},swp:{k:r=>r.id},rec:{k:r=>r.id,del:1},fines:{k:r=>r.id,del:1},
   sales:{k:r=>r.no+"_"+r.ts},att:{k:r=>r.sk||r.sid+"_"+r.in},imp:{k:r=>r.id+"_"+r.ts,del:1},kk:{k:r=>r.iid+"_"+r.ts},log:{k:r=>r.ts+"_"+hsh(r.a+"|"+r.d+"|"+r.by)}};
 const SYN=["ono","nid","iid","kid"];
-let SYL={},SYC={s:null,init:false},SYS={st:SY.on?"sync":"off",msg:"",t:0},SYUI={},SYB=false,SYD=false,SYV=false,syKT=0,syN=0;
+let SYL={},SYC={s:null,init:false},SYS={st:SY.on?"sync":"off",msg:"",t:0},SYUI={},SYB=false,SYD=false,SYV=false,syKT=0,syN=0,SYQ=false,SYCH=false;
 const syKey=()=>SY.code+"."+CH.cur;
 const sylKey=()=>"postest_syl_"+SK+"_"+hsh(SY.code||"");
 function syLoad(){try{const o=JSON.parse(localStorage.getItem(sylKey()))||{};SYL=o.m||{};SYC={s:o.s||null,init:!!o.init}}catch(e){SYL={};SYC={s:null,init:false}}}
@@ -3011,9 +3011,15 @@ function syApply(rows,force,wipe){
   }
   return n;
 }
+/* Nhớ dấu vân tay từng bản ghi: bản ghi không đổi thì dùng lại mã băm cũ (cùng giá trị như trước, không ảnh hưởng dữ liệu đã đồng bộ) */
+const SYFP=new WeakMap();
+function syHash(d){
+  if(d!==null&&typeof d==="object"){const s=JSON.stringify(d),c=SYFP.get(d);if(c&&c.s===s)return c.h;const h=hsh(canon(d));SYFP.set(d,{s,h});return h}
+  return hsh(canon(d));
+}
 function syDiff(L){
   const rows=[],pend={},seen=new Set();
-  const add=(kind,rid,data)=>{const key=kind+"/"+rid,h=hsh(canon(data));seen.add(key);if(L[key]!==h){rows.push({kind,rid,data,deleted:false});pend[key]=h}};
+  const add=(kind,rid,data)=>{const key=kind+"/"+rid,h=syHash(data);seen.add(key);if(L[key]!==h){rows.push({kind,rid,data,deleted:false});pend[key]=h}};
   Object.keys(SYA).forEach(k=>(S[k]||[]).forEach(r=>add(k,String(SYA[k].k(r)),r)));
   add("meta","main",syMeta());
   Object.keys(L).forEach(key=>{
@@ -3024,15 +3030,51 @@ function syDiff(L){
   return{rows,pend};
 }
 async function syPushInner(key,St,L){
-  if(!SYD)return;SYD=false;
+  if(!SYD)return 0;SYD=false;let n=0;
   try{
     const{rows,pend}=syDiff(L);
     for(let i=0;i<rows.length;i+=150){
       const part=rows.slice(i,i+150);
       await syRpc("pos_push",{p_key:key,p_device:SY.dev,p_rows:part});
-      part.forEach(r=>{const k=r.kind+"/"+r.rid;L[k]=pend[k]});
+      part.forEach(r=>{const k=r.kind+"/"+r.rid;L[k]=pend[k]});n+=part.length;
     }
   }catch(e){SYD=true;throw e}
+  return n;
+}
+/* ===== Tức thời: Supabase Realtime (Broadcast). Máy nào vừa gửi dữ liệu xong sẽ "báo" cho các máy khác kéo về ngay,
+   không phải đợi vòng kiểm tra định kỳ. Nếu không kết nối được thì vẫn chạy như cũ (kiểm tra mỗi 2,5 giây). ===== */
+const SYR={ws:null,ok:false,ref:0,hb:0,fail:0,next:0,topic:"",t0:0,ack:0};
+const syTopic=()=>"realtime:pos-"+hsh(SY.code||"");
+const syRtUrl=()=>SB.url.replace(/^http/,"ws")+"/realtime/v1/websocket?apikey="+encodeURIComponent(SB.key)+"&vsn=1.0.0";
+function syRtSend(o){try{if(SYR.ws&&SYR.ws.readyState===1){SYR.ws.send(JSON.stringify(o));return true}}catch(e){}return false}
+function syPing(){if(SYR.ok)syRtSend({topic:SYR.topic,event:"broadcast",payload:{type:"broadcast",event:"c",payload:{d:SY.dev,s:CH.cur}},ref:String(++SYR.ref)})}
+function syRtStop(){const w=SYR.ws;SYR.ws=null;SYR.ok=false;clearInterval(SYR.hb);if(w){try{w.onclose=w.onerror=w.onmessage=null;w.close()}catch(e){}}}
+function syRtStart(){
+  if(!SY.on||!SY.code||SYR.ws||typeof WebSocket==="undefined"||Date.now()<SYR.next)return;
+  let ws;try{ws=new WebSocket(syRtUrl())}catch(e){SYR.next=Date.now()+30000;return}
+  const topic=syTopic();SYR.ws=ws;SYR.topic=topic;SYR.ok=false;SYR.t0=Date.now();SYR.ack=Date.now();
+  const down=()=>{
+    if(SYR.ws!==ws)return;
+    const was=SYR.ok&&Date.now()-SYR.t0>60000;syRtStop();
+    SYR.fail=was?0:Math.min(SYR.fail+1,5);SYR.next=Date.now()+Math.min(30000,1000*Math.pow(2,SYR.fail));syViewPill();
+  };
+  ws.onopen=()=>{
+    syRtSend({topic,event:"phx_join",payload:{config:{broadcast:{self:false,ack:false},presence:{key:""},postgres_changes:[],private:false}},ref:String(++SYR.ref)});
+    SYR.hb=setInterval(()=>{if(Date.now()-SYR.ack>70000){down();return}syRtSend({topic:"phoenix",event:"heartbeat",payload:{},ref:String(++SYR.ref)})},25000);
+  };
+  ws.onmessage=e=>{
+    let m;try{m=JSON.parse(e.data)}catch(x){return}
+    SYR.ack=Date.now();
+    if(m.topic!==topic)return;
+    if(m.event==="phx_reply"){
+      if(m.payload&&m.payload.status==="ok"){if(!SYR.ok){SYR.ok=true;SYR.fail=0;syViewPill();syTick(true)}}
+      else down();
+    }else if(m.event==="broadcast"){
+      const p=m.payload&&m.payload.payload;
+      if(p&&p.d!==SY.dev&&(!p.s||p.s===CH.cur))syTick(true);
+    }else if(m.event==="phx_error"||m.event==="phx_close")down();
+  };
+  ws.onclose=down;ws.onerror=down;
 }
 async function syInit(key,St){
   const rows=await syPullRows(key,true);if(St!==S)return;
@@ -3052,35 +3094,43 @@ async function syChain(){
     await syRpc("pos_push",{p_key:key,p_device:SY.dev,p_rows:[{kind:"chain",rid:"list",data:out,deleted:false}]});
   CH.list.forEach(x=>delete x.gd);lsS(CHK,JSON.stringify(CH));
 }
-async function syTick(force){
-  if(!SY.on||SYB||(document.hidden&&!force))return;
-  SYB=true;const St=S,key=syKey(),L=SYL;SYS.st="sync";
+async function syTick(force,pf){
+  if(!SY.on)return;
+  if(SYB){if(force)SYQ=true;return}
+  if(document.hidden&&!force)return;
+  syRtStart();
+  SYB=true;const St=S,key=syKey(),L=SYL,s0=SYC.s,i0=SYC.init;SYS.st="sync";let sent=0,pulled=0;
   try{
-    if(syN++%8===0)await syChain();
+    if(syN++%8===0&&!SYCH){SYCH=true;syChain().catch(()=>{}).finally(()=>{SYCH=false})}
     if(St!==S||key!==syKey())return;
-    if(!SYC.init)await syInit(key,St);
+    if(!SYC.init){await syInit(key,St);pulled=1}
     else{
+      if(pf&&SYD){sent+=await syPushInner(key,St,L);if(sent)syPing();if(St!==S||key!==syKey())return}
       const rows=await syPullRows(key);if(St!==S||key!==syKey())return;
-      const n=syApply(rows,false);syMax(rows);if(n)SYV=true;
+      pulled=rows.length;const n=syApply(rows,false);syMax(rows);if(n)SYV=true;
     }
     if(St!==S||key!==syKey())return;
-    await syPushInner(key,St,L);
+    const k=await syPushInner(key,St,L);if(k){sent+=k;syPing()}
     SYS.st="ok";SYS.t=Date.now();SYS.msg="";
   }catch(e){SYS.st="err";SYS.msg=syMsg(e)}
-  finally{SYB=false;sySaveL();syViewPill();syFlushView()}
+  finally{
+    SYB=false;if(sent||pulled||SYC.s!==s0||SYC.init!==i0)sySaveL();
+    syViewPill();syFlushView();
+    if(SYQ){SYQ=false;setTimeout(()=>syTick(true,true),0)}
+  }
 }
 function syFlushNow(){
   if(!SY.on||!SYD||SYB)return;
   SYB=true;syPushInner(syKey(),S,SYL).catch(()=>{}).finally(()=>{SYB=false;sySaveL()});
 }
-function syKick(){SYD=true;if(SY.on){clearTimeout(syKT);syKT=setTimeout(()=>syTick(true),900)}}
+function syKick(){SYD=true;if(SY.on){clearTimeout(syKT);syKT=setTimeout(()=>syTick(true,true),250)}}
 function syFlushView(){
   if(!SYV)return;const e=document.activeElement;
   if((e&&/INPUT|TEXTAREA|SELECT/.test(e.tagName))||$(".mo,.ov"))return;
   SYV=false;viewSoft();
 }
 /* ----- giao diện ----- */
-function syLabel(){return !SY.on?"Chưa bật đồng bộ":SYS.st==="err"?"Mất kết nối":SYS.st==="sync"?"Đang đồng bộ…":"Đã đồng bộ"+(SYS.t?" · "+tm(SYS.t):"")}
+function syLabel(){return !SY.on?"Chưa bật đồng bộ":SYS.st==="err"?"Mất kết nối":SYS.st==="sync"?"Đang đồng bộ…":"Đã đồng bộ"+(SYS.t?" · "+tm(SYS.t):"")+(SYR.ok?" ⚡":"")}
 function syPill(){
   const c=!SY.on?"var(--mu)":SYS.st==="err"?"var(--bad)":SYS.st==="sync"?"var(--pr)":"var(--ok)";
   return `<a href="#caidat" class="syp${SY.on&&SYS.st==="err"?"":" ok"}" title="${esc(syLabel()+(SYS.msg&&SY.on?" · "+SYS.msg:""))}" onclick="sTab='dongbo';return PG==='caidat'?(view(),false):nav('caidat')"><span class="dot" style="background:${c};margin:0"></span><span class="lb" style="font-size:13px">${esc(syLabel())}</span></a>`;
@@ -3091,6 +3141,7 @@ function sSync(){if(GRP||!isOwner())return"";
   const card=(t,b)=>`<div class="card" style="max-width:760px;margin-bottom:14px"><b style="font-size:17px">${t}</b><div style="display:flex;flex-direction:column;gap:14px;margin-top:12px">${b}</div></div>`;
   return card("Máy chủ dữ liệu",`<p class="mu" style="margin:0">Đơn, thực đơn, kho, chấm công và cài đặt được lưu trên máy chủ Supabase, tách riêng khỏi file phần mềm. Cập nhật hoặc thay file phần mềm không làm mất dữ liệu. Các máy nhập cùng một mã quán sẽ dùng chung dữ liệu.</p>
   <div class="row"><span class="mu">Trạng thái</span><b>${esc(syLabel())}</b></div>
+  ${on?`<div class="row"><span class="mu">Tốc độ</span><b>${SYR.ok?"Tức thời ⚡":"Kiểm tra mỗi 2,5 giây"}</b></div>`:""}
   ${on&&SYS.msg?`<small style="color:var(--bad)">${esc(SYS.msg)}</small>`:""}
   ${own?`<label class="mf"><span>Mã quán</span><div class="r2" style="flex-wrap:nowrap"><input id="sy_c" value="${esc(SY.code)}" ${on?"readonly":""} placeholder="Dán mã từ máy khác, hoặc bấm Tạo mã mới" autocomplete="off" style="flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace"><button onclick="syGen()" ${on||u.busy?"disabled":""}>Tạo mã mới</button></div><small class="mu">Mã này là chìa khóa vào dữ liệu quán. Chỉ đưa cho người tin cậy. Nhập cùng mã trên mỗi máy để dùng chung dữ liệu.</small></label>`:""}
   ${u.err?`<small style="color:var(--bad)">${esc(u.err)}</small>`:""}
@@ -3122,7 +3173,7 @@ async function syPick(w){
   finally{SYB=false}
   sySaveL();view();syTick(true);
 }
-function syOff(){SY.on=false;sySave();SYS={st:"off",msg:"",t:0};SYUI={};view()}
+function syOff(){SY.on=false;sySave();syRtStop();SYS={st:"off",msg:"",t:0};SYUI={};view()}
 function syHook(){
   const sv=window.save;window.save=function(){const r=sv.apply(this,arguments);syKick();return r};
   const sw=window.switchStore;
@@ -3149,8 +3200,10 @@ async function syAuto(){
 function syBoot(){
   syLoad();syHook();SYD=true;
   if(SB.code&&(!SY.on||!SY.code))syAuto();
-  setInterval(()=>{syTick();syFlushView()},4000);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)syTick(true)});
+  const loop=()=>{if(SYR.ws&&SYR.topic!==syTopic())syRtStop();syTick();syFlushView();setTimeout(loop,SYR.ok?10000:2500)};
+  setTimeout(loop,2500);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){SYR.next=0;syTick(true)}});
+  addEventListener("online",()=>{SYR.next=0;SYR.fail=0;syTick(true)});
   setTimeout(()=>syTick(true),400);
 }
 
